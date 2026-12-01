@@ -5,15 +5,15 @@
 #include <vector>
 
 #include "hawkes_sim.hpp"
-#include "pulselob/hawkes/estimator.hpp"
-#include "pulselob/hawkes/model.hpp"
+#include "flowtell/hawkes/estimator.hpp"
+#include "flowtell/hawkes/model.hpp"
 #include "quadrature.hpp"
 #include "report.hpp"
 #include "test_config.hpp"
 
 namespace {
 
-using namespace pulselob;
+using namespace flowtell;
 using testkit::kD;
 using testkit::kP;
 using testkit::Shape;

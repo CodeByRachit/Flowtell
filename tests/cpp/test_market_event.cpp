@@ -1,4 +1,4 @@
-#include "pulselob/feed/market_event.hpp"
+#include "flowtell/feed/market_event.hpp"
 
 #include <gtest/gtest.h>
 
@@ -6,7 +6,7 @@
 
 namespace {
 
-using namespace pulselob::feed;
+using namespace flowtell::feed;
 
 constexpr MarketEvent make_trade(Side side, std::int64_t first, std::int64_t last) {
   MarketEvent e{};

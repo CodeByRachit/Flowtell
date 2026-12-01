@@ -16,21 +16,21 @@
 #include <vector>
 
 #include "hawkes_sim.hpp"
-#include "pulselob/engine/engine.hpp"
-#include "pulselob/engine/split_engine.hpp"
+#include "flowtell/engine/engine.hpp"
+#include "flowtell/engine/split_engine.hpp"
 #include "report.hpp"
 #include "test_config.hpp"
 
 #if defined(__linux__) && defined(__has_feature)
 #if __has_feature(thread_sanitizer)
-#define PULSELOB_COUNT_VIA_SANITIZER_HOOK 1
+#define FLOWTELL_COUNT_VIA_SANITIZER_HOOK 1
 #endif
 #endif
 #if defined(__linux__) && defined(__SANITIZE_THREAD__)
-#define PULSELOB_COUNT_VIA_SANITIZER_HOOK 1
+#define FLOWTELL_COUNT_VIA_SANITIZER_HOOK 1
 #endif
 
-#if defined(PULSELOB_COUNT_VIA_SANITIZER_HOOK)
+#if defined(FLOWTELL_COUNT_VIA_SANITIZER_HOOK)
 #include <sanitizer/allocator_interface.h>
 #endif
 
@@ -40,7 +40,7 @@ std::atomic<std::uint64_t> g_allocs{0};
 std::atomic<std::uint64_t> g_bytes{0};
 }  // namespace
 
-#if defined(PULSELOB_COUNT_VIA_SANITIZER_HOOK)
+#if defined(FLOWTELL_COUNT_VIA_SANITIZER_HOOK)
 extern "C" {
 static void count_malloc(const volatile void*, std::size_t n) {
   if (g_armed.load(std::memory_order_relaxed)) {
@@ -125,11 +125,11 @@ void operator delete(void* p, std::size_t, std::align_val_t) noexcept {
 void operator delete[](void* p, std::size_t, std::align_val_t) noexcept {
   std::free(p);
 }
-#endif  // PULSELOB_COUNT_VIA_SANITIZER_HOOK
+#endif  // FLOWTELL_COUNT_VIA_SANITIZER_HOOK
 
 namespace {
 
-using namespace pulselob;
+using namespace flowtell;
 using testkit::Shape;
 
 std::size_t event_count() {
@@ -164,7 +164,7 @@ struct NullSink {
 };
 
 TEST(ZeroAllocation, CounterWorks) {
-#if defined(PULSELOB_COUNT_VIA_SANITIZER_HOOK)
+#if defined(FLOWTELL_COUNT_VIA_SANITIZER_HOOK)
   ASSERT_NE(g_hooks_installed, 0) << "sanitizer malloc hooks not installed";
 #endif
   g_allocs = 0;

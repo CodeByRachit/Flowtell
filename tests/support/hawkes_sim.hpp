@@ -1,12 +1,12 @@
 #pragma once
 
-// Test and benchmark support: aliases of the public synthetic-data component (pulselob/synth), so
+// Test and benchmark support: aliases of the public synthetic-data component (flowtell/synth), so
 // tests, benchmarks and the Python generator share one simulator.
 
-#include "pulselob/synth/hawkes_simulator.hpp"
-#include "pulselob/synth/market_stream.hpp"
+#include "flowtell/synth/hawkes_simulator.hpp"
+#include "flowtell/synth/market_stream.hpp"
 
-namespace pulselob::testkit {
+namespace flowtell::testkit {
 
 using synth::ChannelEvent;
 using synth::Rng;
@@ -15,4 +15,4 @@ using synth::to_market_events;
 template <class Shape>
 using HawkesSimulator = synth::HawkesSimulator<Shape>;
 
-}  // namespace pulselob::testkit
+}  // namespace flowtell::testkit

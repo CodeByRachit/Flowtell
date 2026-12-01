@@ -5,9 +5,9 @@ import time
 import numpy as np
 import pytest
 
-import pulselob as pl
-from pulselob import synth
-from pulselob.config import EngineConfig
+import flowtell as pl
+from flowtell import synth
+from flowtell.config import EngineConfig
 
 
 @pytest.fixture(scope="module")
@@ -54,9 +54,9 @@ def test_step_matches_run_bit_for_bit(stream):
     assert same_fields(a[:3000], b)
 
 
-def test_memory_mapped_plev_is_read_in_place(stream, tmp_path):
-    path = pl.write_plev(tmp_path / "s.plev", stream)
-    mm, _ = pl.open_plev(path)
+def test_memory_mapped_ftev_is_read_in_place(stream, tmp_path):
+    path = pl.write_ftev(tmp_path / "s.ftev", stream)
+    mm, _ = pl.open_ftev(path)
     assert isinstance(mm, np.memmap) and not mm.flags.writeable
     assert pl.Engine().run(mm).signals.tobytes() == pl.Engine().run(stream).signals.tobytes()
     assert pl.Engine().run(path).signals.tobytes() == pl.Engine().run(stream).signals.tobytes()
@@ -65,12 +65,12 @@ def test_memory_mapped_plev_is_read_in_place(stream, tmp_path):
 @pytest.mark.parametrize("shape,estimator,mode", [("default", "cholesky", "inline"), ("default", "potter", "inline"),
                                                   ("exp3", "cholesky", "inline")])
 def test_native_replay_parity(stream, tmp_path, shape, estimator, mode):
-    """The same .plev through the native C++ driver and through Python: identical bytes."""
+    """The same .ftev through the native C++ driver and through Python: identical bytes."""
     exe = pl.native_replay_path()
-    assert exe.exists(), "pulselob-replay is installed with the wheel"
+    assert exe.exists(), "flowtell-replay is installed with the wheel"
     cfg = EngineConfig.default(shape)
     (tmp_path / "cfg.txt").write_text(cfg.to_text())
-    path = pl.write_plev(tmp_path / "s.plev", stream)
+    path = pl.write_ftev(tmp_path / "s.ftev", stream)
     out = tmp_path / "native.sig"
     subprocess.run([str(exe), "--config", str(tmp_path / "cfg.txt"), "--input", str(path), "--output", str(out),
                     "--shape", shape, "--estimator", estimator, "--mode", mode], check=True, capture_output=True)

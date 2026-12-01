@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-REPO = "CodeByRachit/PulseLOB"
+REPO = "CodeByRachit/Flowtell"
 PHASES = 6
 DOCS = [
     ("docs/math_spec.md", "Mathematical specification"),
@@ -103,13 +103,13 @@ def notes(tag: str) -> str:
 
 
 def get_started(tag: str) -> str:
-    lines = ["## Get started", "", "```bash", f"git clone --branch {tag} https://github.com/{REPO}.git && cd PulseLOB"]
-    if exists_at(tag, "include/pulselob/engine/engine.hpp"):
+    lines = ["## Get started", "", "```bash", f"git clone --branch {tag} https://github.com/{REPO}.git && cd Flowtell"]
+    if exists_at(tag, "include/flowtell/engine/engine.hpp"):
         lines += ["cmake --preset release && cmake --build --preset release && ctest --preset release"]
-    if exists_at(tag, "python/pulselob/engine.py"):
-        lines += ["pip install .            # Python package: pulselob.Engine, pulselob.synth, pulselob.data"]
+    if exists_at(tag, "python/flowtell/engine.py"):
+        lines += ["pip install .            # Python package: flowtell.Engine, flowtell.synth, flowtell.data"]
     elif exists_at(tag, "pyproject.toml"):
-        lines += ["pip install .            # Python package: schema and .plev files"]
+        lines += ["pip install .            # Python package: schema and .ftev files"]
     if exists_at(tag, "research/phase1/validate_math_spec.py"):
         lines += ["pip install -r research/requirements.txt && python research/phase1/validate_math_spec.py"]
     lines.append("```")

@@ -1,9 +1,9 @@
 # Native command-line tools.
-add_executable(pulselob_replay replay.cpp)
-set_target_properties(pulselob_replay PROPERTIES OUTPUT_NAME pulselob-replay)
-target_link_libraries(pulselob_replay PRIVATE pulselob::pulselob pulselob::warnings)
+add_executable(flowtell_replay replay.cpp)
+set_target_properties(flowtell_replay PROPERTIES OUTPUT_NAME flowtell-replay)
+target_link_libraries(flowtell_replay PRIVATE flowtell::flowtell flowtell::warnings)
 
-if(PULSELOB_BUILD_PYTHON)
-  # Shipped inside the wheel as pulselob/bin/pulselob-replay (pulselob.native_replay_path()).
-  install(TARGETS pulselob_replay RUNTIME DESTINATION pulselob/bin)
+if(FLOWTELL_BUILD_PYTHON)
+  # Shipped inside the wheel as flowtell/bin/flowtell-replay (flowtell.native_replay_path()).
+  install(TARGETS flowtell_replay RUNTIME DESTINATION flowtell/bin)
 endif()

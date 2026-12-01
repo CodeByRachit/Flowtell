@@ -1,10 +1,10 @@
-# PulseLOB
+# Flowtell
 
 **Real-time cross-venue order-flow toxicity detection with an online, non-stationary, marked multivariate Hawkes process.** The engine is a header-only C++20 core with zero allocations on the hot path, verified against definition-level references to 1e-10. It has zero-copy Python bindings and a data layer for synthetic and Binance data. Next it will be validated inside an Avellaneda–Stoikov market-making simulator with realistic latency and queue modeling.
 
-[![CI](https://github.com/CodeByRachit/PulseLOB/actions/workflows/ci.yml/badge.svg)](https://github.com/CodeByRachit/PulseLOB/actions/workflows/ci.yml)
+[![CI](https://github.com/CodeByRachit/Flowtell/actions/workflows/ci.yml/badge.svg)](https://github.com/CodeByRachit/Flowtell/actions/workflows/ci.yml)
 
-> **Status: Phase 4 (Python bindings and data infrastructure), awaiting review.** The C++20 engine (Phase 3, `v0.3.0`) is available from Python with zero-copy batch processing. Synthetic data with ground truth, a live Binance recorder and a historical archive loader all produce the same `.plev` event files. Each phase ships as a tagged version (see [Roadmap](#roadmap)).
+> **Status: Phase 4 (Python bindings and data infrastructure), awaiting review.** The C++20 engine (Phase 3, `v0.3.0`) is available from Python with zero-copy batch processing. Synthetic data with ground truth, a live Binance recorder and a historical archive loader all produce the same `.ftev` event files. Each phase ships as a tagged version (see [Roadmap](#roadmap)).
 
 ## The problem
 
@@ -40,7 +40,7 @@ The engineering design (component boundaries, build, memory layout, concurrency 
 
 ## The engine (Phase 3)
 
-The engine implements the per-event algorithm of the spec in `include/pulselob/`, in the `core`, `feed`, `hawkes`, `control` and `engine` components. Each event costs constant time regardless of history length, and nothing allocates after construction. A dedicated test binary proves this by counting every `operator new` across 10^6 events, including in split mode with both threads running.
+The engine implements the per-event algorithm of the spec in `include/flowtell/`, in the `core`, `feed`, `hawkes`, `control` and `engine` components. Each event costs constant time regardless of history length, and nothing allocates after construction. A dedicated test binary proves this by counting every `operator new` across 10^6 events, including in split mode with both threads running.
 
 **Verification.** Every recursion is tested against a brute-force reference at a relative tolerance of 1e-10, under GCC 13, Clang 18 (ASan+UBSan, TSan) and AppleClang. A separate Python implementation computes the whole pipeline from the definitions (`research/phase3/crosscheck_reference.py`): direct sums over the history, quadrature, and the batch least-squares solution. On a 496-event stream with ties, out-of-order data, long gaps and forgetting switches, the C++ engine matches it as follows:
 
@@ -67,14 +67,14 @@ pip install .                       # or ".[record]" for the live recorder
 ```
 
 ```python
-import pulselob as pl
-from pulselob import synth
+import flowtell as pl
+from flowtell import synth
 
 ds = synth.generate("lead_lag", seed=1)                # ground-truth synthetic stream
 eng = pl.Engine(pl.EngineConfig.default())             # estimator="cholesky", mode="inline"
 res = eng.run(ds.events, state_every=1000)             # zero-copy, GIL released
 res.signals["tau_buy"], res.signals["ask_px_e8"], res.states["theta_hat"]
-eng.run("data/btcusdt.plev")                           # a memory-mapped .plev file works the same way
+eng.run("data/btcusdt.ftev")                           # a memory-mapped .ftev file works the same way
 ```
 
 `Engine.run` processes **1.82 M events/s**, the same speed as the native C++ driver on the same file (1.77 M events/s; [docs/benchmarks.md](docs/benchmarks.md) Section 8). Its output is byte-identical to the native driver's, which a test checks.
@@ -82,9 +82,9 @@ eng.run("data/btcusdt.plev")                           # a memory-mapped .plev f
 Data commands ([docs/data.md](docs/data.md) has the formats, endpoints and known gaps):
 
 ```bash
-pulselob-synth flash_crash --out data/crash.plev                       # synthetic, with ground truth
-pulselob-record --symbol BTCUSDT --out data/live.plev --duration 3600  # live Binance Spot + USD-M
-pulselob-archive --day 2024-03-01 --out data/btc-2024-03-01.plev       # data.binance.vision archive
+flowtell-synth flash_crash --out data/crash.ftev                       # synthetic, with ground truth
+flowtell-record --symbol BTCUSDT --out data/live.ftev --duration 3600  # live Binance Spot + USD-M
+flowtell-archive --day 2024-03-01 --out data/btc-2024-03-01.ftev       # data.binance.vision archive
 ```
 
 ## Building
@@ -97,7 +97,7 @@ cmake --build --preset release
 ctest --preset release
 
 cmake --preset bench && cmake --build --preset bench
-./build/bench/bench/pulselob_latency   # latency distributions, breakdown, threading experiment
+./build/bench/bench/flowtell_latency   # latency distributions, breakdown, threading experiment
 
 pip install ".[test]"             # builds the pybind11 module with scikit-build-core
 python -m pytest
@@ -123,9 +123,9 @@ docs/math_spec.md                      specification (derivations, proofs, verif
 docs/architecture.md                   engineering specification (layout, memory, concurrency, schemas)
 docs/benchmarks.md                     measurements and the decisions they support
 docs/data.md                           data sources: synthetic, live recorder, archive; formats and gaps
-include/pulselob/                      header-only C++20 engine: core/, feed/, hawkes/, control/, engine/, synth/
-bindings/, tools/                      pybind11 module pulselob._core; native replay driver pulselob-replay
-python/pulselob/                       Python package: Engine, config, .plev, synth, data (recorder, archive)
+include/flowtell/                      header-only C++20 engine: core/, feed/, hawkes/, control/, engine/, synth/
+bindings/, tools/                      pybind11 module flowtell._core; native replay driver flowtell-replay
+python/flowtell/                       Python package: Engine, config, .ftev, synth, data (recorder, archive)
 tests/cpp/, tests/python/              GoogleTest (incl. tests/cpp/alloc zero-allocation proof) and pytest
 tests/support/, tests/fixtures/        simulator and quadrature references; Python cross-check fixture
 bench/                                 Google Benchmark suite, latency report, raw results

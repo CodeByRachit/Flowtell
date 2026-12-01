@@ -8,8 +8,8 @@
 #include <random>
 #include <vector>
 
-#include "pulselob/feed/market_event.hpp"
-#include "pulselob/feed/spsc_ring.hpp"
+#include "flowtell/feed/market_event.hpp"
+#include "flowtell/feed/spsc_ring.hpp"
 
 namespace {
 
@@ -34,10 +34,10 @@ BENCHMARK(BM_StdExp);
 // Single-thread push+pop of one 64-byte MarketEvent: the ring's own overhead, excluding
 // cross-core cache-line transfer (measured with pinned threads in Phase 3).
 void BM_SpscPushPopSameThread(benchmark::State& state) {
-  using Ring = pulselob::feed::SpscRing<pulselob::feed::MarketEvent, 4096>;
+  using Ring = flowtell::feed::SpscRing<flowtell::feed::MarketEvent, 4096>;
   auto ring = std::make_unique<Ring>();
-  pulselob::feed::MarketEvent in{};
-  pulselob::feed::MarketEvent out{};
+  flowtell::feed::MarketEvent in{};
+  flowtell::feed::MarketEvent out{};
   for (auto _ : state) {
     in.seq += 1;
     benchmark::DoNotOptimize(ring->try_push(in));
@@ -49,20 +49,20 @@ void BM_SpscPushPopSameThread(benchmark::State& state) {
 BENCHMARK(BM_SpscPushPopSameThread);
 
 void BM_ValidateMarketEvent(benchmark::State& state) {
-  std::vector<pulselob::feed::MarketEvent> events(4096);
+  std::vector<flowtell::feed::MarketEvent> events(4096);
   for (std::size_t k = 0; k < events.size(); ++k) {
     auto& e = events[k];
-    e.kind = pulselob::feed::EventKind::Trade;
+    e.kind = flowtell::feed::EventKind::Trade;
     e.flags =
-        pulselob::feed::event_flags::make(k % 2 ? pulselob::feed::Side::Buy : pulselob::feed::Side::Sell,
-                                          pulselob::feed::TsResolution::Millisecond);
+        flowtell::feed::event_flags::make(k % 2 ? flowtell::feed::Side::Buy : flowtell::feed::Side::Sell,
+                                          flowtell::feed::TsResolution::Millisecond);
     e.px0_e8 = e.px1_e8 = 6'900'000'000'000;
     e.qty0_e8 = 100'000;
     e.count = 1;
   }
   std::size_t i = 0;
   for (auto _ : state) {
-    benchmark::DoNotOptimize(pulselob::feed::validate(events[i]));
+    benchmark::DoNotOptimize(flowtell::feed::validate(events[i]));
     i = (i + 1) & (events.size() - 1);
   }
   state.SetItemsProcessed(state.iterations());

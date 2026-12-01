@@ -4,12 +4,12 @@
 #include <cstdint>
 
 #include "hawkes_sim.hpp"
-#include "pulselob/control/quoting.hpp"
+#include "flowtell/control/quoting.hpp"
 #include "test_config.hpp"
 
 namespace {
 
-using namespace pulselob;
+using namespace flowtell;
 using testkit::kD;
 
 hawkes::Forecast<kD> random_forecast(testkit::Rng& rng) {

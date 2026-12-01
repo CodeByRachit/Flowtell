@@ -1,12 +1,12 @@
-# PulseLOB: Mathematical Specification
+# Flowtell: Mathematical Specification
 
-This document specifies the mathematics behind PulseLOB: real-time cross-venue order-flow toxicity detection with an online, non-stationary, marked multivariate Hawkes process.
+This document specifies the mathematics behind Flowtell: real-time cross-venue order-flow toxicity detection with an online, non-stationary, marked multivariate Hawkes process.
 
 | Field | Value |
 |---|---|
 | Spec version | 0.2.1 (changes in [Appendix C](#appendix-c-changes-in-spec-versions-020-and-021)) |
 | Phase | 1 (mathematical research and formulation); revised in Phase 3 |
-| Status | Implemented in Phase 3 (`include/pulselob/`); verification results in Section 10 |
+| Status | Implemented in Phase 3 (`include/flowtell/`); verification results in Section 10 |
 | Date | 2026-11-20 |
 | Numerical evidence | `research/phase1/validate_math_spec.py` (all claims marked **[Qn]** or **[Fn]** are reproduced by that script) |
 

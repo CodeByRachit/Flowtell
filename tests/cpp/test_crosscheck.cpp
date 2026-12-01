@@ -17,14 +17,14 @@
 #include <string>
 #include <vector>
 
-#include "pulselob/engine/config_io.hpp"
-#include "pulselob/engine/engine.hpp"
+#include "flowtell/engine/config_io.hpp"
+#include "flowtell/engine/engine.hpp"
 #include "report.hpp"
 #include "test_config.hpp"
 
 namespace {
 
-using namespace pulselob;
+using namespace flowtell;
 using testkit::kD;
 using testkit::kP;
 using testkit::Shape;
@@ -47,7 +47,7 @@ struct Fixture {
 };
 
 Fixture load() {
-  std::ifstream in(std::string(PULSELOB_FIXTURE_DIR) + "/phase3_crosscheck.txt");
+  std::ifstream in(std::string(FLOWTELL_FIXTURE_DIR) + "/phase3_crosscheck.txt");
   Fixture f;
   if (!in) {
     return f;
@@ -189,7 +189,7 @@ Report run(const Fixture& f) {
                            s.adverse_ask, s.adverse_bid, s.sigma2};
     for (int i = 0; i < 7; ++i) {
       const double e = unit_rel(got[i], x.sig[static_cast<std::size_t>(i)]);
-      if (e > r.sig && std::getenv("PULSELOB_CROSSCHECK_VERBOSE") != nullptr) {
+      if (e > r.sig && std::getenv("FLOWTELL_CROSSCHECK_VERBOSE") != nullptr) {
         std::printf("  new worst signal %d at event %zu: got %.17g ref %.17g\n", i, k, got[i],
                     x.sig[static_cast<std::size_t>(i)]);
       }

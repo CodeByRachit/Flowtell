@@ -3,9 +3,9 @@ import math
 import numpy as np
 import pytest
 
-import pulselob as pl
-from pulselob import synth
-from pulselob.schema import EventKind, SignalFlags
+import flowtell as pl
+from flowtell import synth
+from flowtell.schema import EventKind, SignalFlags
 
 BETA = np.array(synth.BETA)
 ORDERS = (1, 2, 2, 1)
@@ -95,10 +95,10 @@ def test_counts_match_stationary_rates():
     assert np.all(np.abs(counts - expected) < 5.0 * np.sqrt(expected) / (1.0 - rho))
 
 
-def test_write_plev_sidecar_and_truth(tmp_path):
+def test_write_ftev_sidecar_and_truth(tmp_path):
     ds = synth.generate("flash_crash", seed=1, horizon_s=70.0)
-    path = synth.write(ds, tmp_path / "crash.plev")
-    ev, meta = pl.open_plev(path)
+    path = synth.write(ds, tmp_path / "crash.ftev")
+    ev, meta = pl.open_ftev(path)
     assert ev.tobytes() == ds.events.tobytes()
     assert meta["sidecar"]["scenario"]["jumps_s"] == [60.0, 62.0]
     assert meta["sidecar"]["scenario"]["segments"][1]["spectral_radius"] < 1.0

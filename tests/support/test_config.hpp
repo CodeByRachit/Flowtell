@@ -5,12 +5,12 @@
 
 #include <cstddef>
 
-#include "pulselob/core/model_shape.hpp"
-#include "pulselob/engine/config.hpp"
-#include "pulselob/feed/market_event.hpp"
-#include "pulselob/hawkes/model.hpp"
+#include "flowtell/core/model_shape.hpp"
+#include "flowtell/engine/config.hpp"
+#include "flowtell/feed/market_event.hpp"
+#include "flowtell/hawkes/model.hpp"
 
-namespace pulselob::testkit {
+namespace flowtell::testkit {
 
 using Shape = core::DefaultShape;
 inline constexpr std::size_t kD = Shape::D;
@@ -72,4 +72,4 @@ inline engine::EngineConfig<Shape> default_engine_config() {
   return c;
 }
 
-}  // namespace pulselob::testkit
+}  // namespace flowtell::testkit

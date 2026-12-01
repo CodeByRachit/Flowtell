@@ -8,9 +8,9 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-import pulselob as pl
-from pulselob.data.recorder import PERP, SPOT, Normalizer, Recorder, RecorderConfig, fetch_tick_sizes
-from pulselob.schema import EventKind, Flags, Side, StatusCode, TsResolution
+import flowtell as pl
+from flowtell.data.recorder import PERP, SPOT, Normalizer, Recorder, RecorderConfig, fetch_tick_sizes
+from flowtell.schema import EventKind, Flags, Side, StatusCode, TsResolution
 
 T0 = 1_795_194_843_644_000_000
 
@@ -127,7 +127,7 @@ def wrap(stream, data):
 
 
 def test_recorder_end_to_end_with_disconnects_and_silence(tmp_path):
-    cfg = RecorderConfig(symbol="BTCUSDT", out=tmp_path / "rec.plev", silence_timeout_s=0.05,
+    cfg = RecorderConfig(symbol="BTCUSDT", out=tmp_path / "rec.ftev", silence_timeout_s=0.05,
                          backoff_initial_s=0.001, flush_every_s=0.01)
     ref = [None]
     scripts = {
@@ -154,7 +154,7 @@ def test_recorder_end_to_end_with_disconnects_and_silence(tmp_path):
     r = Recorder(cfg, connect=connect, clock=FakeClock(), sleep=no_sleep, log=lambda m: None)
     ref[0] = r
     summary = asyncio.run(r.run(tick_size_e8={PERP: 10_000_000, SPOT: 1_000_000}))
-    ev, meta = pl.open_plev(cfg.out)
+    ev, meta = pl.open_ftev(cfg.out)
     assert summary["records"] == len(ev) == meta["sidecar"]["summary"]["records"]
     assert np.all(np.diff(ev["ts_local_ns"]) >= 0) and summary["out_of_order_records"] == 0
     assert (pl.validate_events(ev) == 0).all()
@@ -211,11 +211,11 @@ def test_local_websocket_server_integration(tmp_path):
         async with websockets.serve(handler, "127.0.0.1", 0) as server:
             port = server.sockets[0].getsockname()[1]
             base = f"ws://127.0.0.1:{port}"
-            cfg = RecorderConfig(out=tmp_path / "local.plev", spot_ws=base, futures_ws=base, duration_s=1.0,
+            cfg = RecorderConfig(out=tmp_path / "local.ftev", spot_ws=base, futures_ws=base, duration_s=1.0,
                                  flush_every_s=0.05)
             return await Recorder(cfg, log=lambda m: None).run(tick_size_e8={PERP: 10_000_000, SPOT: 1_000_000})
 
     summary = asyncio.run(scenario())
-    ev, _ = pl.open_plev(tmp_path / "local.plev")
+    ev, _ = pl.open_ftev(tmp_path / "local.ftev")
     assert summary["trades"] == 2 and summary["books"] == 2 and len(ev) == 4
     assert summary["disconnects"] == {}

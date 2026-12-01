@@ -1,6 +1,6 @@
 // Latency report for the Phase 3 engine (docs/architecture.md Section 9.2, docs/benchmarks.md).
 //
-//   pulselob_latency [--seconds S] [--json out.json]
+//   flowtell_latency [--seconds S] [--json out.json]
 //
 // 1. Tick-to-quote service time per event (inline engine, both estimator back-ends, and the hot
 //    thread of the split engine), from the platform counter into an allocation-free histogram:
@@ -35,16 +35,16 @@
 
 #include "cycle_clock.hpp"
 #include "hawkes_sim.hpp"
-#include "pulselob/core/fp_env.hpp"
-#include "pulselob/engine/engine.hpp"
-#include "pulselob/engine/split_engine.hpp"
-#include "pulselob/version.hpp"
+#include "flowtell/core/fp_env.hpp"
+#include "flowtell/engine/engine.hpp"
+#include "flowtell/engine/split_engine.hpp"
+#include "flowtell/version.hpp"
 #include "state_compare.hpp"
 #include "test_config.hpp"
 
 namespace {
 
-using namespace pulselob;
+using namespace flowtell;
 using bench::CycleClock;
 using bench::LatencyHistogram;
 using testkit::Shape;
@@ -321,7 +321,7 @@ int main(int argc, char** argv) {
     trades += e.kind == feed::EventKind::Trade ? 1U : 0U;
   }
 
-  std::printf("# PulseLOB %s latency report\n\n", pulselob::kVersionString);
+  std::printf("# Flowtell %s latency report\n\n", flowtell::kVersionString);
   std::printf("CPU: %s, counter %.3f MHz (resolution %.2f ns), timer overhead %.2f ns (subtracted)\n",
               cpu_name().c_str(), freq / 1e6, g_ns_per_tick, g_overhead_ns);
   std::printf(
@@ -487,7 +487,7 @@ int main(int argc, char** argv) {
                      h.quantile(0.999), h.max(), last ? "" : ",");
       };
       std::fprintf(f, "{\n  \"version\": \"%s\",\n  \"cpu\": \"%s\",\n  \"counter_resolution_ns\": %.3f,\n",
-                   pulselob::kVersionString, cpu_name().c_str(), g_ns_per_tick);
+                   flowtell::kVersionString, cpu_name().c_str(), g_ns_per_tick);
       std::fprintf(f, "  \"throughput_meps\": {\"cholesky\": %.3f, \"potter\": %.3f, \"split_hot\": %.3f},\n",
                    tp_chol / 1e6, tp_potter / 1e6, tp_split / 1e6);
       dj("cholesky_trades", chol.trades, false);

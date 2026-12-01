@@ -3,7 +3,7 @@ requires = ["scikit-build-core>=0.10", "pybind11>=2.13.6,<3"]
 build-backend = "scikit_build_core.build"
 
 [project]
-name = "pulselob"
+name = "flowtell"
 dynamic = ["version"]
 description = "Online cross-venue order-flow toxicity detection with marked Hawkes processes"
 readme = "README.md"
@@ -25,25 +25,25 @@ test = ["pytest>=7", "websockets>=12"]
 research = ["scipy>=1.10", "mpmath>=1.3"]
 
 [project.scripts]
-pulselob-record = "pulselob.data.recorder:main"
-pulselob-archive = "pulselob.data.binance_archive:main"
-pulselob-synth = "pulselob.synth:main"
+flowtell-record = "flowtell.data.recorder:main"
+flowtell-archive = "flowtell.data.binance_archive:main"
+flowtell-synth = "flowtell.synth:main"
 
 [project.urls]
-Repository = "https://github.com/CodeByRachit/PulseLOB"
+Repository = "https://github.com/CodeByRachit/Flowtell"
 
 [tool.scikit-build]
 minimum-version = "0.10"
 cmake.version = ">=3.25"
 build-dir = "build/{wheel_tag}"
-wheel.packages = ["python/pulselob"]
+wheel.packages = ["python/flowtell"]
 sdist.exclude = ["build", "research", ".github"]
 
 [tool.scikit-build.cmake.define]
-PULSELOB_BUILD_PYTHON = "ON"
-PULSELOB_BUILD_TESTS = "OFF"
-PULSELOB_BUILD_BENCHMARKS = "OFF"
-PULSELOB_BUILD_TOOLS = "ON"
+FLOWTELL_BUILD_PYTHON = "ON"
+FLOWTELL_BUILD_TESTS = "OFF"
+FLOWTELL_BUILD_BENCHMARKS = "OFF"
+FLOWTELL_BUILD_TOOLS = "ON"
 
 [tool.scikit-build.metadata.version]
 provider = "scikit_build_core.metadata.regex"

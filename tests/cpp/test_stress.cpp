@@ -8,14 +8,14 @@
 #include <vector>
 
 #include "hawkes_sim.hpp"
-#include "pulselob/core/linalg.hpp"
-#include "pulselob/engine/engine.hpp"
+#include "flowtell/core/linalg.hpp"
+#include "flowtell/engine/engine.hpp"
 #include "state_compare.hpp"
 #include "test_config.hpp"
 
 namespace {
 
-using namespace pulselob;
+using namespace flowtell;
 using testkit::kD;
 using testkit::kP;
 using testkit::Shape;

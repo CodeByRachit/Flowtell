@@ -1,11 +1,11 @@
-#include "pulselob/core/model_shape.hpp"
+#include "flowtell/core/model_shape.hpp"
 
 #include <gtest/gtest.h>
 
 namespace {
 
-using pulselob::core::DefaultShape;
-using pulselob::core::ModelShape;
+using flowtell::core::DefaultShape;
+using flowtell::core::ModelShape;
 
 // Dimensions quoted in math_spec Sections 3.1 and 5.6.
 static_assert(DefaultShape::D == 4);

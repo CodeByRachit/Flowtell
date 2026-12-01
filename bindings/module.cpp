@@ -1,9 +1,9 @@
-// Python extension module pulselob._core (docs/architecture.md Section 10).
+// Python extension module flowtell._core (docs/architecture.md Section 10).
 //
 // Exposes the MarketEvent and Signal layouts, the engine (both model shapes, both estimator
 // back-ends, inline and split modes) with a zero-copy batch path that releases the GIL, the
 // synthetic Hawkes generator, and the exact Binance CSV parser. The Python package wraps these
-// in pulselob.Engine, pulselob.synth and pulselob.data.
+// in flowtell.Engine, flowtell.synth and flowtell.data.
 #include <pybind11/numpy.h>
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
@@ -20,26 +20,26 @@
 #include <string_view>
 #include <vector>
 
-#include "pulselob/core/fp_env.hpp"
-#include "pulselob/core/model_shape.hpp"
-#include "pulselob/engine/config.hpp"
-#include "pulselob/engine/config_io.hpp"
-#include "pulselob/engine/engine.hpp"
-#include "pulselob/engine/signal.hpp"
-#include "pulselob/engine/split_engine.hpp"
-#include "pulselob/feed/binance_csv.hpp"
-#include "pulselob/feed/market_event.hpp"
-#include "pulselob/hawkes/estimator.hpp"
-#include "pulselob/synth/hawkes_simulator.hpp"
-#include "pulselob/synth/market_stream.hpp"
-#include "pulselob/version.hpp"
+#include "flowtell/core/fp_env.hpp"
+#include "flowtell/core/model_shape.hpp"
+#include "flowtell/engine/config.hpp"
+#include "flowtell/engine/config_io.hpp"
+#include "flowtell/engine/engine.hpp"
+#include "flowtell/engine/signal.hpp"
+#include "flowtell/engine/split_engine.hpp"
+#include "flowtell/feed/binance_csv.hpp"
+#include "flowtell/feed/market_event.hpp"
+#include "flowtell/hawkes/estimator.hpp"
+#include "flowtell/synth/hawkes_simulator.hpp"
+#include "flowtell/synth/market_stream.hpp"
+#include "flowtell/version.hpp"
 
 namespace py = pybind11;
-using pulselob::feed::MarketEvent;
-namespace pl = pulselob;
+using flowtell::feed::MarketEvent;
+namespace pl = flowtell;
 
 static_assert(std::endian::native == std::endian::little,
-              "the NumPy dtypes and .plev files are little-endian");
+              "the NumPy dtypes and .ftev files are little-endian");
 
 namespace {
 
@@ -98,7 +98,7 @@ const MarketEvent* as_events(const py::array& arr, std::size_t& n) {
     throw std::invalid_argument("events must be a 1-D array");
   }
   if (static_cast<std::size_t>(arr.itemsize()) != sizeof(MarketEvent)) {
-    throw std::invalid_argument("events must use pulselob.MARKET_EVENT_DTYPE (itemsize " +
+    throw std::invalid_argument("events must use flowtell.MARKET_EVENT_DTYPE (itemsize " +
                                 std::to_string(sizeof(MarketEvent)) + ")");
   }
   if ((arr.flags() & py::array::c_style) == 0) {
@@ -492,7 +492,7 @@ class PyEngine {
   std::size_t P() const { return impl_->P(); }
   std::uint64_t steps() const { return impl_->steps(); }
   std::string repr() const {
-    return "<pulselob._core.Engine shape=" + shape_ + " estimator=" + estimator_ + " mode=" + mode_ + ">";
+    return "<flowtell._core.Engine shape=" + shape_ + " estimator=" + estimator_ + " mode=" + mode_ + ">";
   }
 
  private:
@@ -654,7 +654,7 @@ py::tuple parse_binance_csv(const py::bytes& data, const std::string& kind, std:
 }  // namespace
 
 PYBIND11_MODULE(_core, m) {
-  m.doc() = "PulseLOB native core";
+  m.doc() = "Flowtell native core";
   m.attr("__version__") = pl::kVersionString;
   m.attr("MARKET_EVENT_SCHEMA_VERSION") = pl::feed::kMarketEventSchemaVersion;
   m.attr("MARKET_EVENT_ITEMSIZE") = sizeof(MarketEvent);

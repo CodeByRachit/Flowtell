@@ -1,17 +1,17 @@
-#include "pulselob/core/fixed_matrix.hpp"
+#include "flowtell/core/fixed_matrix.hpp"
 
 #include <gtest/gtest.h>
 
 #include <cstdint>
 #include <memory>
 
-#include "pulselob/core/model_shape.hpp"
+#include "flowtell/core/model_shape.hpp"
 
 namespace {
 
-using pulselob::core::DefaultShape;
-using pulselob::core::FixedMatrix;
-using pulselob::core::FixedVector;
+using flowtell::core::DefaultShape;
+using flowtell::core::FixedMatrix;
+using flowtell::core::FixedVector;
 
 constexpr std::size_t P = DefaultShape::P;  // 17
 

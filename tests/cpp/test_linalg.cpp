@@ -3,13 +3,13 @@
 #include <cmath>
 
 #include "hawkes_sim.hpp"
-#include "pulselob/core/linalg.hpp"
+#include "flowtell/core/linalg.hpp"
 
 namespace {
 
-using pulselob::core::FixedMatrix;
-using pulselob::core::FixedVector;
-using pulselob::testkit::Rng;
+using flowtell::core::FixedMatrix;
+using flowtell::core::FixedVector;
+using flowtell::testkit::Rng;
 
 constexpr std::size_t N = 17;
 
@@ -53,7 +53,7 @@ TEST(Linalg, KernelsMatchNaiveLoopsAndKeepPaddingZero) {
   FixedVector<N> x{};
   fill(x, rng);
   FixedVector<4> y{};
-  pulselob::core::matvec(A, x, y);
+  flowtell::core::matvec(A, x, y);
   for (std::size_t r = 0; r < 4; ++r) {
     double s = 0.0;
     for (std::size_t c = 0; c < N; ++c) {
@@ -64,7 +64,7 @@ TEST(Linalg, KernelsMatchNaiveLoopsAndKeepPaddingZero) {
   FixedVector<4> u{};
   fill(u, rng);
   FixedVector<N> yt{};
-  pulselob::core::matvec_transposed(A, u, yt);
+  flowtell::core::matvec_transposed(A, u, yt);
   for (std::size_t c = 0; c < N; ++c) {
     double s = 0.0;
     for (std::size_t r = 0; r < 4; ++r) {
@@ -73,8 +73,8 @@ TEST(Linalg, KernelsMatchNaiveLoopsAndKeepPaddingZero) {
     EXPECT_NEAR(yt[c], s, 1e-13);
   }
   EXPECT_TRUE(yt.padding_is_zero());
-  pulselob::core::rank_one_sub(A, 0.5, u, x);
-  pulselob::core::scale(A, 1.5);
+  flowtell::core::rank_one_sub(A, 0.5, u, x);
+  flowtell::core::scale(A, 1.5);
   EXPECT_TRUE(A.padding_is_zero());
 }
 
@@ -83,7 +83,7 @@ TEST(Linalg, CholeskyInverseFactorAndSolve) {
   const FixedMatrix<N, N> A = random_spd(rng);
   FixedMatrix<N, N> L = A;
   FixedVector<N> col{};
-  ASSERT_TRUE(pulselob::core::cholesky_lower(L, col));
+  ASSERT_TRUE(flowtell::core::cholesky_lower(L, col));
   // L L^T == A.
   double worst = 0.0;
   for (std::size_t i = 0; i < N; ++i) {
@@ -98,7 +98,7 @@ TEST(Linalg, CholeskyInverseFactorAndSolve) {
   EXPECT_LT(worst, 1e-14);
   // U U^T A == I with U = L^{-T}.
   FixedMatrix<N, N> U{};
-  pulselob::core::inverse_transpose_factor(L, U);
+  flowtell::core::inverse_transpose_factor(L, U);
   EXPECT_TRUE(U.padding_is_zero());
   double worst_inv = 0.0;
   for (std::size_t i = 0; i < N; ++i) {
@@ -120,7 +120,7 @@ TEST(Linalg, CholeskyInverseFactorAndSolve) {
   fill(B, rng);
   FixedMatrix<4, N> X = B;
   FixedMatrix<N, 4> scratch{};
-  pulselob::core::cholesky_solve_rows(L, X, scratch);
+  flowtell::core::cholesky_solve_rows(L, X, scratch);
   EXPECT_TRUE(X.padding_is_zero());
   for (std::size_t r = 0; r < 4; ++r) {
     for (std::size_t i = 0; i < N; ++i) {
@@ -139,10 +139,10 @@ TEST(Linalg, CholeskyRejectsIndefiniteAndNaN) {
   A(1, 1) = -1.0;
   A(2, 2) = 1.0;
   FixedVector<3> col{};
-  EXPECT_FALSE(pulselob::core::cholesky_lower(A, col));
+  EXPECT_FALSE(flowtell::core::cholesky_lower(A, col));
   FixedMatrix<3, 3> B{};
   B(0, 0) = std::nan("");
-  EXPECT_FALSE(pulselob::core::cholesky_lower(B, col));
+  EXPECT_FALSE(flowtell::core::cholesky_lower(B, col));
 }
 
 TEST(Linalg, ReductionOrderIsFixed) {
@@ -152,8 +152,8 @@ TEST(Linalg, ReductionOrderIsFixed) {
   FixedVector<N> b{};
   fill(a, rng);
   fill(b, rng);
-  const double d1 = pulselob::core::dot(a, b);
-  const double d2 = pulselob::core::dot(a, b);
+  const double d1 = flowtell::core::dot(a, b);
+  const double d2 = flowtell::core::dot(a, b);
   EXPECT_EQ(d1, d2);
 }
 

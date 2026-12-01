@@ -8,9 +8,9 @@ import zipfile
 import numpy as np
 import pytest
 
-import pulselob as pl
-from pulselob.data import binance_archive as ba
-from pulselob.schema import EventKind, SignalFlags
+import flowtell as pl
+from flowtell.data import binance_archive as ba
+from flowtell.schema import EventKind, SignalFlags
 
 DAY = "2024-03-01"
 MS0 = 1709251200000  # 2024-03-01T00:00:00Z in ms
@@ -96,9 +96,9 @@ def test_load_zip_formats(tmp_path):
 
 def test_build_dataset_merges_venues_and_never_fabricates_a_spot_book(tmp_path):
     fetch = FakeFetch(make_archive())
-    out = tmp_path / "btc.plev"
+    out = tmp_path / "btc.ftev"
     meta = ba.build_dataset([DAY], out, tmp_path / "cache", fetch=fetch)
-    ev, m = pl.open_plev(out)
+    ev, m = pl.open_ftev(out)
     assert m["sidecar"]["spot_book"] == "unavailable" and meta["records"] == len(ev)
     assert (pl.validate_events(ev) == 0).all()
     order = np.lexsort((ev["seq"], ev["instrument"], ev["ts_local_ns"]))
@@ -123,7 +123,7 @@ def test_build_dataset_merges_venues_and_never_fabricates_a_spot_book(tmp_path):
 
 def test_window_is_enforced(tmp_path):
     with pytest.raises(ValueError, match="2023-05-16"):
-        ba.build_dataset(["2025-06-01"], tmp_path / "x.plev", tmp_path, fetch=FakeFetch({}))
+        ba.build_dataset(["2025-06-01"], tmp_path / "x.ftev", tmp_path, fetch=FakeFetch({}))
 
 
 def test_heartbeats_and_merge_are_deterministic():

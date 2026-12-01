@@ -6,11 +6,11 @@
 #include <cstring>
 #include <type_traits>
 
-#include "pulselob/hawkes/estimator.hpp"
-#include "pulselob/hawkes/model.hpp"
-#include "pulselob/hawkes/stability.hpp"
+#include "flowtell/hawkes/estimator.hpp"
+#include "flowtell/hawkes/model.hpp"
+#include "flowtell/hawkes/stability.hpp"
 
-namespace pulselob::testkit {
+namespace flowtell::testkit {
 
 template <class T>
 bool same_bits(const T& a, const T& b) {
@@ -54,4 +54,4 @@ bool same_model_state(const hawkes::Model<Shape, Est>& a, const hawkes::Model<Sh
          a.counters().steps == b.counters().steps;
 }
 
-}  // namespace pulselob::testkit
+}  // namespace flowtell::testkit
