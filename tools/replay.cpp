@@ -1,12 +1,12 @@
-// pulselob-replay: runs a .plev event file through the C++ engine and writes one Signal record
+// flowtell-replay: runs a .ftev event file through the C++ engine and writes one Signal record
 // (128 bytes) per event. It is the native reference path for the Python bindings' parity test
 // and a standalone replay tool.
 //
-//   pulselob-replay --config CONFIG.txt --input EVENTS.plev --output SIGNALS.bin
+//   flowtell-replay --config CONFIG.txt --input EVENTS.ftev --output SIGNALS.bin
 //                   [--shape default|exp3] [--estimator cholesky|potter] [--mode inline|split]
 //                   [--inventory Q] [--repeat N]
 //
-// CONFIG.txt is the text form of engine/config_io.hpp (pulselob.EngineConfig.to_text() writes it).
+// CONFIG.txt is the text form of engine/config_io.hpp (flowtell.EngineConfig.to_text() writes it).
 // The output is the raw array of Signal records, readable with numpy.fromfile(path, SIGNAL_DTYPE).
 
 #include <chrono>
@@ -20,23 +20,23 @@
 #include <string>
 #include <vector>
 
-#include "pulselob/core/fp_env.hpp"
-#include "pulselob/core/model_shape.hpp"
-#include "pulselob/engine/config_io.hpp"
-#include "pulselob/engine/engine.hpp"
-#include "pulselob/engine/split_engine.hpp"
-#include "pulselob/feed/market_event.hpp"
+#include "flowtell/core/fp_env.hpp"
+#include "flowtell/core/model_shape.hpp"
+#include "flowtell/engine/config_io.hpp"
+#include "flowtell/engine/engine.hpp"
+#include "flowtell/engine/split_engine.hpp"
+#include "flowtell/feed/market_event.hpp"
 
 namespace {
 
-using pulselob::feed::MarketEvent;
+using flowtell::feed::MarketEvent;
 
 int fail(const std::string& msg) {
-  std::fprintf(stderr, "pulselob-replay: %s\n", msg.c_str());
+  std::fprintf(stderr, "flowtell-replay: %s\n", msg.c_str());
   return 2;
 }
 
-bool read_plev(const std::string& path, std::vector<MarketEvent>& out, std::string& err) {
+bool read_ftev(const std::string& path, std::vector<MarketEvent>& out, std::string& err) {
   std::ifstream f(path, std::ios::binary);
   if (!f) {
     err = "cannot open " + path;
@@ -44,8 +44,8 @@ bool read_plev(const std::string& path, std::vector<MarketEvent>& out, std::stri
   }
   unsigned char h[64];
   f.read(reinterpret_cast<char*>(h), 64);
-  if (f.gcount() != 64 || std::memcmp(h, "PLEV", 4) != 0) {
-    err = path + ": not a .plev file";
+  if (f.gcount() != 64 || (std::memcmp(h, "FTEV", 4) != 0 && std::memcmp(h, "PLEV", 4) != 0)) {
+    err = path + ": not a .ftev file";
     return false;
   }
   std::uint16_t schema = 0;
@@ -56,7 +56,7 @@ bool read_plev(const std::string& path, std::vector<MarketEvent>& out, std::stri
   std::memcpy(&record, h + 6, 2);
   std::memcpy(&header, h + 8, 4);
   std::memcpy(&n, h + 16, 8);
-  if (schema != pulselob::feed::kMarketEventSchemaVersion || record != sizeof(MarketEvent) || header != 64) {
+  if (schema != flowtell::feed::kMarketEventSchemaVersion || record != sizeof(MarketEvent) || header != 64) {
     err = path + ": unsupported schema, record or header size";
     return false;
   }
@@ -70,7 +70,7 @@ bool read_plev(const std::string& path, std::vector<MarketEvent>& out, std::stri
 }
 
 template <class E>
-void drive(E& eng, const std::vector<MarketEvent>& ev, std::vector<pulselob::engine::Signal<4>>& sig) {
+void drive(E& eng, const std::vector<MarketEvent>& ev, std::vector<flowtell::engine::Signal<4>>& sig) {
   for (std::size_t i = 0; i < ev.size(); ++i) {
     eng.on_event(ev[i]);
     sig[i] = eng.signal();
@@ -79,28 +79,28 @@ void drive(E& eng, const std::vector<MarketEvent>& ev, std::vector<pulselob::eng
 
 template <class Shape, class Est>
 int run(const std::string& cfg_text, const std::vector<MarketEvent>& ev, const std::string& mode,
-        double inventory, int repeat, std::vector<pulselob::engine::Signal<4>>& sig, double& seconds) {
-  pulselob::engine::EngineConfig<Shape> cfg{};
+        double inventory, int repeat, std::vector<flowtell::engine::Signal<4>>& sig, double& seconds) {
+  flowtell::engine::EngineConfig<Shape> cfg{};
   const char* err = nullptr;
   std::size_t line = 0;
-  if (!pulselob::engine::parse_config_text(cfg_text, cfg, err, line)) {
+  if (!flowtell::engine::parse_config_text(cfg_text, cfg, err, line)) {
     return fail("config line " + std::to_string(line) + ": " + err);
   }
-  if (const char* v = pulselob::engine::validate(cfg)) {
+  if (const char* v = flowtell::engine::validate(cfg)) {
     return fail(std::string("invalid configuration: ") + v);
   }
-  const pulselob::core::FlushToZeroGuard ftz;
+  const flowtell::core::FlushToZeroGuard ftz;
   seconds = 1e300;
   for (int r = 0; r < repeat; ++r) {
     const auto t0 = std::chrono::steady_clock::now();
     if (mode == "split") {
-      auto e = std::make_unique<pulselob::engine::SplitEngine<Shape, Est>>(cfg);
+      auto e = std::make_unique<flowtell::engine::SplitEngine<Shape, Est>>(cfg);
       e->set_inventory(inventory);
       drive(*e, ev, sig);
       e->drain();
       e->stop();
     } else {
-      auto e = std::make_unique<pulselob::engine::Engine<Shape, Est>>(cfg);
+      auto e = std::make_unique<flowtell::engine::Engine<Shape, Est>>(cfg);
       e->set_inventory(inventory);
       drive(*e, ev, sig);
     }
@@ -145,7 +145,7 @@ int main(int argc, char** argv) {
     }
   }
   if (config.empty() || input.empty()) {
-    return fail("usage: pulselob-replay --config CONFIG.txt --input EVENTS.plev [--output SIGNALS.bin] ...");
+    return fail("usage: flowtell-replay --config CONFIG.txt --input EVENTS.ftev [--output SIGNALS.bin] ...");
   }
   std::ifstream cf(config);
   if (!cf) {
@@ -154,16 +154,16 @@ int main(int argc, char** argv) {
   const std::string cfg_text((std::istreambuf_iterator<char>(cf)), std::istreambuf_iterator<char>());
   std::vector<MarketEvent> ev;
   std::string err;
-  if (!read_plev(input, ev, err)) {
+  if (!read_ftev(input, ev, err)) {
     return fail(err);
   }
-  std::vector<pulselob::engine::Signal<4>> sig(ev.size());
+  std::vector<flowtell::engine::Signal<4>> sig(ev.size());
   double seconds = 0.0;
   int rc = 0;
-  using pulselob::hawkes::CholeskyEstimator;
-  using pulselob::hawkes::PotterEstimator;
-  using Default = pulselob::core::DefaultShape;
-  using Exp3 = pulselob::core::ModelShape<4, 1, 1, 1>;
+  using flowtell::hawkes::CholeskyEstimator;
+  using flowtell::hawkes::PotterEstimator;
+  using Default = flowtell::core::DefaultShape;
+  using Exp3 = flowtell::core::ModelShape<4, 1, 1, 1>;
   if (shape == "default" && estimator == "cholesky") {
     rc = run<Default, CholeskyEstimator<Default>>(cfg_text, ev, mode, inventory, repeat, sig, seconds);
   } else if (shape == "default" && estimator == "potter") {
@@ -181,7 +181,7 @@ int main(int argc, char** argv) {
   if (!output.empty()) {
     std::ofstream of(output, std::ios::binary);
     of.write(reinterpret_cast<const char*>(sig.data()),
-             static_cast<std::streamsize>(sig.size() * sizeof(pulselob::engine::Signal<4>)));
+             static_cast<std::streamsize>(sig.size() * sizeof(flowtell::engine::Signal<4>)));
     if (!of) {
       return fail("cannot write " + output);
     }

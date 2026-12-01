@@ -7,14 +7,14 @@
 #include <memory>
 #include <vector>
 
+#include "flowtell/engine/engine.hpp"
+#include "flowtell/engine/split_engine.hpp"
 #include "hawkes_sim.hpp"
-#include "pulselob/engine/engine.hpp"
-#include "pulselob/engine/split_engine.hpp"
 #include "test_config.hpp"
 
 namespace {
 
-using namespace pulselob;
+using namespace flowtell;
 using testkit::Shape;
 constexpr std::size_t kD = Shape::D;
 

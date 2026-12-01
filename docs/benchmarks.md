@@ -1,4 +1,4 @@
-# PulseLOB: Benchmarks
+# Flowtell: Benchmarks
 
 Every number in this document comes from a run of the code on the machine described below: Sections 1–7 at version 0.3.0 (the engine), Section 8 at version 0.4.0 (the Python bindings). The raw outputs are committed in [`bench/results/`](../bench/results/). Nothing here is estimated or extrapolated.
 
@@ -22,8 +22,8 @@ To reproduce:
 
 ```bash
 cmake --preset bench && cmake --build --preset bench
-./build/bench/bench/pulselob_latency --seconds 600     # distributions, breakdown, threading, open loop
-./build/bench/bench/pulselob_bench --benchmark_repetitions=5 --benchmark_report_aggregates_only=true
+./build/bench/bench/flowtell_latency --seconds 600     # distributions, breakdown, threading, open loop
+./build/bench/bench/flowtell_bench --benchmark_repetitions=5 --benchmark_report_aggregates_only=true
 ```
 
 ## 1. Tick-to-quote service time
@@ -94,7 +94,7 @@ At 10^6 events/s the inline engine runs at about 55% utilization. A single OS pr
 
 ## 5. Cost of the floating-point policy
 
-The same report was built with FMA contraction allowed (`-DPULSELOB_BENCH_FP_CONTRACT=ON`, benchmark-only) and both builds were run on a 120 s stream. The information-form trade p50 was 1,056 ns in both builds, the p99 was 1,344 ns with `-ffp-contract=off` and 1,248 ns with contraction, and throughput was 1.84 M events/s in both. The difference is within run-to-run variation. The reproducibility policy of [architecture.md](architecture.md) Section 4.3 therefore costs nothing measurable here.
+The same report was built with FMA contraction allowed (`-DFLOWTELL_BENCH_FP_CONTRACT=ON`, benchmark-only) and both builds were run on a 120 s stream. The information-form trade p50 was 1,056 ns in both builds, the p99 was 1,344 ns with `-ffp-contract=off` and 1,248 ns with contraction, and throughput was 1.84 M events/s in both. The difference is within run-to-run variation. The reproducibility policy of [architecture.md](architecture.md) Section 4.3 therefore costs nothing measurable here.
 
 ## 6. Decisions supported by these measurements
 
@@ -120,11 +120,11 @@ The information form is faster at $D=4$ because a fresh factorization ($P^3/6\ap
 
 `Regime.InControlFalseAlarmRate` measures false alarms per hour on a stationary $D=4$ stream (193,274 events over 30 minutes): 32 at $b_{\mathrm{cs}}=14$ (the default inherited from the $D=2$ experiment), 14 at $b_{\mathrm{cs}}=20$ and 0 at $b_{\mathrm{cs}}=30$. With $2D=8$ CUSUMs and plug-in residuals the default threshold is too low for $D=4$. It still detects the regime shift of V10 (three alarms within 60 s of the shift, against four in the 300 s before it). The threshold should be recalibrated by in-control run-length simulation in Phase 5, as math_spec Section 5.5 anticipates.
 
-Since version 0.4.0 the default is the conservative interim value $b_{\mathrm{cs}}=30$ (math_spec 0.2.1). On the V10 shift, over seeds 2024, 7 and 11, it raised no false alarm before the shift and fired on none of the three shifts within the run. Recovery then follows the slow forgetting half-life (60–70 s to cover half of the step), against 17–68 s at $b_{\mathrm{cs}}=14$, which also produced 1–4 false alarms in the 300 s before the shift. The Phase 5 sweep will choose the operating point between false alarms and detection delay.
+Since version 0.4.0 the default is the conservative interim value $b_{\mathrm{cs}}=30$ (math_spec 0.2.1). On the V10 shift, over seeds 2024, 7 and 11, it raised no false alarm before the shift and fired on none of the three shifts within the run. Recovery then follows the slow forgetting half-life (60–70 s to cover half of the step), against 17–68 s at $b_{\mathrm{cs}}=14$, which also produced 1–4 false alarms in the 300 s before the shift. Since version 0.5.0 the default is $b_{\mathrm{cs}}=20$, chosen by the Phase 5 sweep ([backtest.md, Section 5](backtest.md#5-cusum-threshold-calibration)).
 
 ## 8. Python batch throughput (version 0.4.0)
 
-`python -m pulselob.bench` writes 4,993,072 events (2,496,535 trades, plus book updates and heartbeats, from the `two_sided` scenario) to a `.plev` file. It then times, on that one file, the native C++ driver `pulselob-replay` and `pulselob.Engine.run` reading the memory-mapped file in place with the GIL released. Each figure is the best of three runs with a fresh engine ([raw output](../bench/results/python-batch-apple-m4.json)).
+`python -m flowtell.bench` writes 4,993,072 events (2,496,535 trades, plus book updates and heartbeats, from the `two_sided` scenario) to a `.ftev` file. It then times, on that one file, the native C++ driver `flowtell-replay` and `flowtell.Engine.run` reading the memory-mapped file in place with the GIL released. Each figure is the best of three runs with a fresh engine ([raw output](../bench/results/python-batch-apple-m4.json)).
 
 | Path | Million events/s |
 |---|---|

@@ -1,0 +1,83 @@
+[
+  {
+    "b_cs": 6.0,
+    "false_alarms_per_hour_mean": 642.4,
+    "false_alarms_per_hour_max": 656.0,
+    "detected_within_run": 5,
+    "seeds": 5,
+    "detection_delay_s_median": 0.010346873999992567,
+    "half_step_lag_s_median": 3.497026355999992
+  },
+  {
+    "b_cs": 8.0,
+    "false_alarms_per_hour_mean": 397.4,
+    "false_alarms_per_hour_max": 405.0,
+    "detected_within_run": 5,
+    "seeds": 5,
+    "detection_delay_s_median": 0.04887460800000554,
+    "half_step_lag_s_median": 5.251901573999987
+  },
+  {
+    "b_cs": 10.0,
+    "false_alarms_per_hour_mean": 254.2,
+    "false_alarms_per_hour_max": 260.0,
+    "detected_within_run": 5,
+    "seeds": 5,
+    "detection_delay_s_median": 11.897113278000006,
+    "half_step_lag_s_median": 4.774343722000026
+  },
+  {
+    "b_cs": 12.0,
+    "false_alarms_per_hour_mean": 163.4,
+    "false_alarms_per_hour_max": 180.0,
+    "detected_within_run": 5,
+    "seeds": 5,
+    "detection_delay_s_median": 12.980936637000013,
+    "half_step_lag_s_median": 10.480647926000017
+  },
+  {
+    "b_cs": 14.0,
+    "false_alarms_per_hour_mean": 98.6,
+    "false_alarms_per_hour_max": 106.0,
+    "detected_within_run": 5,
+    "seeds": 5,
+    "detection_delay_s_median": 21.976435105999997,
+    "half_step_lag_s_median": 11.529625977000023
+  },
+  {
+    "b_cs": 17.0,
+    "false_alarms_per_hour_mean": 48.2,
+    "false_alarms_per_hour_max": 61.0,
+    "detected_within_run": 5,
+    "seeds": 5,
+    "detection_delay_s_median": 46.67806362499999,
+    "half_step_lag_s_median": 36.137381688999994
+  },
+  {
+    "b_cs": 20.0,
+    "false_alarms_per_hour_mean": 23.8,
+    "false_alarms_per_hour_max": 26.0,
+    "detected_within_run": 5,
+    "seeds": 5,
+    "detection_delay_s_median": 48.322730534000016,
+    "half_step_lag_s_median": 49.475644784999986
+  },
+  {
+    "b_cs": 25.0,
+    "false_alarms_per_hour_mean": 10.0,
+    "false_alarms_per_hour_max": 13.0,
+    "detected_within_run": 3,
+    "seeds": 5,
+    "detection_delay_s_median": 233.819489579,
+    "half_step_lag_s_median": 63.34749134499998
+  },
+  {
+    "b_cs": 30.0,
+    "false_alarms_per_hour_mean": 5.4,
+    "false_alarms_per_hour_max": 7.0,
+    "detected_within_run": 2,
+    "seeds": 5,
+    "detection_delay_s_median": Infinity,
+    "half_step_lag_s_median": 63.05739934600001
+  }
+]

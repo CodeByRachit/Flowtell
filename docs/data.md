@@ -1,4 +1,4 @@
-# PulseLOB: Data Sources
+# Flowtell: Data Sources
 
 | Field | Value |
 |---|---|
@@ -6,7 +6,7 @@
 | Formats verified | 2026-11-20, against live Binance streams (a short local probe) and downloaded archive files |
 | Decision | Phase 4 data plan (a) + (c): a live recorder for current, gap-free cross-venue data, and the 2023–2024 archive window for immediate history; synthetic data with ground truth for controlled experiments |
 
-All three sources produce the same thing: a `.plev` file of 64-byte `MarketEvent` records ([architecture.md](architecture.md) Section 7) sorted by the engine clock `ts_local_ns`, with a JSON sidecar `<file>.plev.json` holding the instrument table and provenance. Every source uses the same market layout:
+All three sources produce the same thing: a `.ftev` file of 64-byte `MarketEvent` records ([architecture.md](architecture.md) Section 7) sorted by the engine clock `ts_local_ns`, with a JSON sidecar `<file>.ftev.json` holding the instrument table and provenance. Every source uses the same market layout:
 
 | Instrument | Venue | Role | Channels |
 |---|---|---|---|
@@ -17,19 +17,19 @@ The engine clock is always the local **arrival** time, never the exchange time, 
 
 ---
 
-## 1. Synthetic data with ground truth (`pulselob.synth`)
+## 1. Synthetic data with ground truth (`flowtell.synth`)
 
-The generator simulates the model of [math_spec.md](math_spec.md) Section 3 exactly. It uses the default kernel bank (Erlang orders 1, 2, 2, 1; rates 1000, 200, 50 and 1 per second) with piecewise-constant parameters, by Ogata thinning in C++ (`include/pulselob/synth/`). Generation runs at several million events per second.
+The generator simulates the model of [math_spec.md](math_spec.md) Section 3 exactly. It uses the default kernel bank (Erlang orders 1, 2, 2, 1; rates 1000, 200, 50 and 1 per second) with piecewise-constant parameters, by Ogata thinning in C++ (`include/flowtell/synth/`). Generation runs at several million events per second.
 
 ```bash
-pulselob-synth lead_lag --out data/lead_lag.plev --seed 1            # or: python -m pulselob.synth ...
-pulselob-synth regime_shift --out data/shift.plev --constant-marks
+flowtell-synth lead_lag --out data/lead_lag.ftev --seed 1            # or: python -m flowtell.synth ...
+flowtell-synth regime_shift --out data/shift.ftev --constant-marks
 ```
 
 ```python
-from pulselob import synth, Engine
+from flowtell import synth, Engine
 ds = synth.generate("flash_crash", seed=1)       # Dataset: events, t_s, channel, lambda_true, ...
-synth.write(ds, "crash.plev")                    # crash.plev, crash.plev.json, crash.plev.truth.npz
+synth.write(ds, "crash.ftev")                    # crash.ftev, crash.ftev.json, crash.ftev.truth.npz
 signals = Engine().run(ds.events).signals
 ```
 
@@ -51,6 +51,14 @@ Each dataset has a ground-truth sidecar, `<file>.truth.npz`, holding:
 
 **Marks.** By default, sizes are log-normal and about 15% of trades sweep 1–3 levels, so marks vary realistically. The simulated process itself is unmarked: marks are independent with mean about 1, which is the normalization of math_spec Section 2.3. With `constant_marks=True`, sizes are 1, there are no sweeps and books are balanced. The engine's mark is then exactly 1, and the data follow exactly the model being estimated. Use this setting for estimator-recovery experiments.
 
+**Price model.** By default the mid is a random walk with sweeps. With `fair_value=True`, used by the Phase 5 backtest:
+
+- a latent fair value moves 0.05 per perp trade and 0.01 per spot trade, in the aggressor's direction;
+- the perp mid tracks the fair value;
+- the spot mid catches up only when spot trades, and spot aggressors sweep from the touch to the fair value.
+
+Resting spot quotes are therefore stale after a perp move, which is the adverse selection that the cross-venue signal is meant to anticipate ([backtest.md](backtest.md)).
+
 **Verification** (`tests/python/test_synth.py`):
 
 - The recorded intensities equal an independent Python recursion to 1e-9.
@@ -60,11 +68,11 @@ Each dataset has a ground-truth sidecar, `<file>.truth.npz`, holding:
 
 ---
 
-## 2. Live recorder, option (a) (`pulselob.data.recorder`)
+## 2. Live recorder, option (a) (`flowtell.data.recorder`)
 
 ```bash
-pip install "pulselob[record]"                    # adds the websockets client
-pulselob-record --symbol BTCUSDT --out data/btcusdt-20261120.plev --duration 3600
+pip install "flowtell[record]"                    # adds the websockets client
+flowtell-record --symbol BTCUSDT --out data/btcusdt-20261120.ftev --duration 3600
 ```
 
 The recorder stops at `--duration` or on Ctrl-C/SIGTERM. In both cases it flushes everything and prints a summary.
@@ -99,7 +107,7 @@ Combined streams wrap each payload as `{"stream": "<s>@aggTrade", "data": {...}}
   - **A gap** (`a > last + 1`) produces a `Status(FEED_GAP)` event, and the missing trades are counted.
   - **A repeated id** after a reconnect is dropped.
 - **Connections.** Server pings are answered automatically, and the client pings every 20 s. A lost connection writes `Status(DISCONNECTED)` and reconnects with exponential back-off (0.5 s doubling to 30 s), then writes `Status(RECONNECTED)`. Binance closes connections after 24 hours, and this is the path that handles it. In the engine, any status event trips the kill switch (math_spec Section 8.6).
-- **Output.** A `.plev` file is written through `PlevWriter`, which rewrites the header count on every flush (default every second), so the file is valid after each flush. `recover_plev` truncates a torn tail after a crash. The sidecar records the stream URLs, the instrument table and the summary.
+- **Output.** A `.ftev` file is written through `FtevWriter`, which rewrites the header count on every flush (default every second), so the file is valid after each flush. `recover_ftev` truncates a torn tail after a crash. The sidecar records the stream URLs, the instrument table and the summary.
 
 **Testing.** No test or CI job connects to Binance. `tests/python/test_recorder.py` covers:
 
@@ -109,11 +117,11 @@ Combined streams wrap each payload as `{"stream": "<s>@aggTrade", "data": {...}}
 
 ---
 
-## 3. Historical archive, option (c) (`pulselob.data.binance_archive`)
+## 3. Historical archive, option (c) (`flowtell.data.binance_archive`)
 
 ```bash
-pulselob-archive --symbol BTCUSDT --day 2024-03-01 --day 2024-03-02 \
-    --out data/btcusdt-2024-03-01.plev --cache data/binance-cache
+flowtell-archive --symbol BTCUSDT --day 2024-03-01 --day 2024-03-02 \
+    --out data/btcusdt-2024-03-01.ftev --cache data/binance-cache
 ```
 
 ### Files
@@ -137,7 +145,7 @@ Every zip has a `<file>.zip.CHECKSUM` holding its SHA-256. The loader downloads 
 | USD-M bookTicker | yes | `update_id,best_bid_price,best_bid_qty,best_ask_price,best_ask_qty,transaction_time,event_time` | – | ms |
 | Spot aggTrades | no | the seven above plus `is_best_match` | `True`/`False` | ms in 2024 files, **µs** from 2025 |
 
-Parsing is exact and done in C++ (`include/pulselob/feed/binance_csv.hpp`):
+Parsing is exact and done in C++ (`include/flowtell/feed/binance_csv.hpp`):
 
 - **Prices and quantities** go from decimal strings to e8 integers with no floating point. A ninth nonzero decimal is an error, not a rounding.
 - **The timestamp unit** is detected per file from magnitude: below 1e14 is ms, below 1e17 is µs.

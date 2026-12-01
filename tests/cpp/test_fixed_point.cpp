@@ -1,4 +1,4 @@
-#include "pulselob/core/fixed_point.hpp"
+#include "flowtell/core/fixed_point.hpp"
 
 #include <gtest/gtest.h>
 
@@ -8,8 +8,8 @@
 
 namespace {
 
-using pulselob::core::e8_to_double;
-using pulselob::core::parse_decimal_e8;
+using flowtell::core::e8_to_double;
+using flowtell::core::parse_decimal_e8;
 
 // Compile-time evaluation is part of the contract (constexpr parsing of constants).
 static_assert(parse_decimal_e8("1") == 100'000'000);

@@ -35,7 +35,7 @@ jobs:
       - name: Allow ThreadSanitizer on high-entropy ASLR kernels
         if: matrix.preset == 'tsan'
         run: sudo sysctl vm.mmap_rnd_bits=28
-      - run: cmake --preset ${{ matrix.preset }} -DPULSELOB_WARNINGS_AS_ERRORS=ON
+      - run: cmake --preset ${{ matrix.preset }} -DFLOWTELL_WARNINGS_AS_ERRORS=ON
       - run: cmake --build --preset ${{ matrix.preset }} --parallel 4
       - run: ctest --preset ${{ matrix.preset }}
 
@@ -44,7 +44,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - run: cmake --preset bench -DPULSELOB_WARNINGS_AS_ERRORS=ON
+      - run: cmake --preset bench -DFLOWTELL_WARNINGS_AS_ERRORS=ON
       - run: cmake --build --preset bench --parallel 4
 
   python:

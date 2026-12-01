@@ -8,16 +8,16 @@
 #include <type_traits>
 #include <vector>
 
+#include "flowtell/core/fp_env.hpp"
+#include "flowtell/engine/engine.hpp"
 #include "hawkes_sim.hpp"
-#include "pulselob/core/fp_env.hpp"
-#include "pulselob/engine/engine.hpp"
 #include "report.hpp"
 #include "state_compare.hpp"
 #include "test_config.hpp"
 
 namespace {
 
-using namespace pulselob;
+using namespace flowtell;
 using testkit::kD;
 using testkit::Shape;
 using CholEngine = engine::Engine<Shape, hawkes::CholeskyEstimator<Shape>>;

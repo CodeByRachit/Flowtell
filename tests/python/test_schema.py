@@ -1,9 +1,9 @@
 import numpy as np
 import pytest
 
-import pulselob
-from pulselob import MARKET_EVENT_DTYPE, EventCheck, EventKind, Side, TsResolution, make_flags
-from pulselob import _core
+import flowtell
+from flowtell import MARKET_EVENT_DTYPE, EventCheck, EventKind, Side, TsResolution, make_flags
+from flowtell import _core
 
 
 def _trade(n: int) -> np.ndarray:
@@ -23,7 +23,7 @@ def test_version_comes_from_version_file():
     from pathlib import Path
 
     version_file = Path(__file__).resolve().parents[2] / "VERSION"
-    assert pulselob.__version__ == version_file.read_text().strip()
+    assert flowtell.__version__ == version_file.read_text().strip()
 
 
 def test_dtype_matches_native_layout():
@@ -37,7 +37,7 @@ def test_validate_is_zero_copy_and_correct():
     ev["px0_e8"][10] = 0                      # non-positive price
     ev["flags"][20] = make_flags(Side.NONE, TsResolution.MILLISECOND)  # trade without aggressor
     ev["px0_e8"][30] = ev["px1_e8"][30] - 1   # buy sweep walking down
-    codes = pulselob.validate_events(ev)
+    codes = flowtell.validate_events(ev)
     assert codes.shape == (1000,)
     assert codes[10] == EventCheck.NON_POSITIVE_PRICE
     assert codes[20] == EventCheck.BAD_SIDE
@@ -47,9 +47,9 @@ def test_validate_is_zero_copy_and_correct():
 
 def test_validate_rejects_wrong_dtype_and_layout():
     with pytest.raises(ValueError, match="itemsize"):
-        pulselob.validate_events(np.zeros(4, dtype=np.int64))
+        flowtell.validate_events(np.zeros(4, dtype=np.int64))
     ev = _trade(8)
     with pytest.raises(ValueError, match="C-contiguous"):
-        pulselob.validate_events(ev[::2])
+        flowtell.validate_events(ev[::2])
     with pytest.raises(ValueError, match="1-D"):
-        pulselob.validate_events(ev.reshape(2, 4))
+        flowtell.validate_events(ev.reshape(2, 4))

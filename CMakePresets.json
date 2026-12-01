@@ -7,9 +7,9 @@
       "hidden": true,
       "binaryDir": "${sourceDir}/build/${presetName}",
       "cacheVariables": {
-        "PULSELOB_BUILD_TESTS": "ON",
-        "PULSELOB_BUILD_BENCHMARKS": "OFF",
-        "PULSELOB_BUILD_PYTHON": "OFF"
+        "FLOWTELL_BUILD_TESTS": "ON",
+        "FLOWTELL_BUILD_BENCHMARKS": "OFF",
+        "FLOWTELL_BUILD_PYTHON": "OFF"
       }
     },
     {
@@ -22,13 +22,13 @@
       "name": "asan",
       "displayName": "Debug + AddressSanitizer + UBSan",
       "inherits": "base",
-      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug", "PULSELOB_SANITIZERS": "address;undefined" }
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug", "FLOWTELL_SANITIZERS": "address;undefined" }
     },
     {
       "name": "tsan",
       "displayName": "RelWithDebInfo + ThreadSanitizer",
       "inherits": "base",
-      "cacheVariables": { "CMAKE_BUILD_TYPE": "RelWithDebInfo", "PULSELOB_SANITIZERS": "thread" }
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "RelWithDebInfo", "FLOWTELL_SANITIZERS": "thread" }
     },
     {
       "name": "release",
@@ -42,9 +42,9 @@
       "inherits": "base",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
-        "PULSELOB_BUILD_TESTS": "OFF",
-        "PULSELOB_BUILD_BENCHMARKS": "ON",
-        "PULSELOB_NATIVE_ARCH": "ON"
+        "FLOWTELL_BUILD_TESTS": "OFF",
+        "FLOWTELL_BUILD_BENCHMARKS": "ON",
+        "FLOWTELL_NATIVE_ARCH": "ON"
       }
     }
   ],

@@ -6,14 +6,14 @@
 #include <memory>
 #include <vector>
 
+#include "flowtell/hawkes/model.hpp"
 #include "hawkes_sim.hpp"
-#include "pulselob/hawkes/model.hpp"
 #include "report.hpp"
 #include "test_config.hpp"
 
 namespace {
 
-using namespace pulselob;
+using namespace flowtell;
 using testkit::kD;
 using testkit::Shape;
 using ModelT = hawkes::Model<Shape, hawkes::CholeskyEstimator<Shape>>;
@@ -36,12 +36,12 @@ std::vector<testkit::ChannelEvent> simulate_shift(std::uint64_t seed) {
   return sim.simulate(kEnd, rng);
 }
 
-Path run(const std::vector<testkit::ChannelEvent>& ev, bool detector) {
+// The detector mechanism is checked at the sensitive threshold of the D = 2 experiment (14). The
+// engine default (20) is checked separately in DefaultThresholdOperatingPoint.
+Path run(const std::vector<testkit::ChannelEvent>& ev, bool detector, double threshold = 14.0) {
   auto cfg = testkit::default_engine_config().model;
   cfg.cusum_enabled = detector;
-  // The detector mechanism is checked at the sensitive threshold of the D = 2 experiment (14). The
-  // engine default is the conservative 30, which rarely fires on a shift this moderate.
-  cfg.cusum_threshold = 14.0;
+  cfg.cusum_threshold = threshold;
   auto m = std::make_unique<ModelT>(cfg);
   Path out;
   std::uint64_t alarms = 0;
@@ -130,9 +130,8 @@ TEST(Regime, DetectorFiresAndEstimatorConvergesToNewRegime) {
 }
 
 // In-control behavior of the detector: alarms per hour on a stationary stream (no regime change)
-// for several thresholds. Not a pass/fail calibration (that is Phase 5, by run-length simulation);
-// recorded so the default b_cs = 14, inherited from the D = 2 experiment, can be revisited for D = 4
-// (2D = 8 CUSUMs, plug-in residuals).
+// for several thresholds. The rate must fall as the threshold rises; the default is pinned by
+// DefaultThresholdOperatingPoint below.
 TEST(Regime, InControlFalseAlarmRate) {
   const double horizon = 1800.0;
   testkit::Rng rng(77);
@@ -159,6 +158,62 @@ TEST(Regime, InControlFalseAlarmRate) {
     EXPECT_LE(per_hour, prev_rate);
     prev_rate = per_hour;
   }
+}
+
+// The shipped default b_cs = 20 (math_spec 0.2.2, chosen by the Phase 5 sweep) against the previous
+// 30, on the V10 shift over eight seeds. Detection here is strict: a new alarm after the shift (an
+// earlier false alarm does not count). The default must detect (nearly) every shift within the
+// 300 s after it, where 30 mostly does not, must never recover slower than with the detector off,
+// and must stay well below the false-alarm rate of the inherited 14 on stationary data.
+TEST(Regime, DefaultThresholdOperatingPoint) {
+  const double b = hawkes::ModelConfig<Shape>{}.cusum_threshold;
+  ASSERT_EQ(b, 20.0);
+  EXPECT_EQ(testkit::default_engine_config().model.cusum_threshold, b);
+
+  const auto first_alarm_after_shift = [](const Path& p) {
+    for (double ta : p.alarm_times) {
+      if (ta >= kShift) {
+        return ta - kShift;
+      }
+    }
+    return 1e9;
+  };
+  constexpr std::uint64_t kSeeds = 8;
+  std::size_t detected_default = 0;
+  std::size_t detected_old = 0;
+  double lag_default = 0.0;
+  double lag_off = 0.0;
+  for (std::uint64_t seed = 1; seed <= kSeeds; ++seed) {
+    const auto ev = simulate_shift(seed);
+    const Path def = run(ev, true, b);
+    const Path old = run(ev, true, 30.0);
+    const Path off = run(ev, false, b);
+    const double delay = first_alarm_after_shift(def);
+    detected_default += delay < kEnd - kShift ? 1U : 0U;
+    detected_old += first_alarm_after_shift(old) < kEnd - kShift ? 1U : 0U;
+    lag_default += lag_to_midpoint(def) / kSeeds;
+    lag_off += lag_to_midpoint(off) / kSeeds;
+    std::printf("[DEF] seed=%llu delay=%.1fs lag default=%.1fs off=%.1fs\n",
+                static_cast<unsigned long long>(seed), delay, lag_to_midpoint(def), lag_to_midpoint(off));
+    EXPECT_LE(lag_to_midpoint(def), lag_to_midpoint(off)) << "seed " << seed;
+  }
+  std::printf("[DEF] detected: b=20 %zu/%llu, b=30 %zu/%llu; mean lag default=%.1fs off=%.1fs\n",
+              detected_default, static_cast<unsigned long long>(kSeeds), detected_old,
+              static_cast<unsigned long long>(kSeeds), lag_default, lag_off);
+  RecordProperty("detected_default", testkit::sci(detected_default));
+  RecordProperty("detected_b30", testkit::sci(detected_old));
+  EXPECT_GE(detected_default, kSeeds - 1);
+  EXPECT_GT(detected_default, detected_old + 3);
+  EXPECT_LT(lag_default, lag_off);
+
+  const double horizon = 1800.0;
+  testkit::Rng rng(77);
+  testkit::HawkesSimulator<Shape> sim(testkit::default_beta(), testkit::ground_truth_theta(kA1));
+  const Path calm = run(sim.simulate(horizon, rng), true, b);
+  const double per_hour = static_cast<double>(calm.alarm_times.size()) / (horizon / 3600.0);
+  std::printf("[DEF] stationary: %.1f false alarms per hour\n", per_hour);
+  RecordProperty("default_alarms_per_hour", testkit::sci(per_hour));
+  EXPECT_LE(per_hour, 40.0);
 }
 
 }  // namespace

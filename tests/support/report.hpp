@@ -7,7 +7,7 @@
 #include <string>
 #include <type_traits>
 
-namespace pulselob::testkit {
+namespace flowtell::testkit {
 
 template <class T>
 std::string sci(T v) {
@@ -21,4 +21,4 @@ std::string sci(T v) {
   return buf;
 }
 
-}  // namespace pulselob::testkit
+}  // namespace flowtell::testkit

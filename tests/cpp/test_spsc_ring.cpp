@@ -1,4 +1,4 @@
-#include "pulselob/feed/spsc_ring.hpp"
+#include "flowtell/feed/spsc_ring.hpp"
 
 #include <gtest/gtest.h>
 
@@ -7,13 +7,13 @@
 #include <memory>
 #include <thread>
 
-#include "pulselob/core/platform.hpp"
-#include "pulselob/feed/market_event.hpp"
+#include "flowtell/core/platform.hpp"
+#include "flowtell/feed/market_event.hpp"
 
 namespace {
 
-using pulselob::feed::MarketEvent;
-using pulselob::feed::SpscRing;
+using flowtell::feed::MarketEvent;
+using flowtell::feed::SpscRing;
 
 TEST(SpscRing, FillDrainAndWrapAround) {
   SpscRing<std::uint64_t, 8> ring;
@@ -55,9 +55,9 @@ TEST(SpscRing, BatchPopAcrossTheWrapPoint) {
 
 TEST(SpscRing, FieldsWrittenByDifferentThreadsDoNotShareCacheLines) {
   using Ring = SpscRing<MarketEvent, 1024>;
-  static_assert(alignof(Ring) >= pulselob::core::kFalseSharingBytes);
+  static_assert(alignof(Ring) >= flowtell::core::kFalseSharingBytes);
   auto ring = std::make_unique<Ring>();
-  EXPECT_EQ(reinterpret_cast<std::uintptr_t>(ring.get()) % pulselob::core::kFalseSharingBytes, 0u);
+  EXPECT_EQ(reinterpret_cast<std::uintptr_t>(ring.get()) % flowtell::core::kFalseSharingBytes, 0u);
 }
 
 // Two-thread stress test; run under ThreadSanitizer in CI (tsan preset).

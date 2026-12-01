@@ -6,14 +6,14 @@
 #include <numeric>
 #include <vector>
 
+#include "flowtell/hawkes/stability.hpp"
 #include "hawkes_sim.hpp"
-#include "pulselob/hawkes/stability.hpp"
 #include "report.hpp"
 #include "test_config.hpp"
 
 namespace {
 
-using namespace pulselob;
+using namespace flowtell;
 using testkit::kD;
 using testkit::kP;
 using testkit::Shape;

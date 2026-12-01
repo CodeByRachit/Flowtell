@@ -1,10 +1,10 @@
-# PulseLOB: Architecture and Engineering Specification
+# Flowtell: Architecture and Engineering Specification
 
 | Field | Value |
 |---|---|
-| Document version | 0.4.0 |
+| Document version | 0.5.0 |
 | Phase | 2 (architecture), updated in 3 (engine as built) and 4 (bindings and data) |
-| Implements | [math_spec.md](math_spec.md), spec version 0.2.1 |
+| Implements | [math_spec.md](math_spec.md), spec version 0.2.2 |
 | Status | Engine, bindings and data layer built and verified; measurements in [benchmarks.md](benchmarks.md), data sources in [data.md](data.md) |
 | Date | 2026-11-20 |
 
@@ -18,11 +18,11 @@ This document fixes how the mathematics of the spec becomes software. Everything
 2. **No C++20 named modules.** Component boundaries are directories, namespaces and CMake targets. CI enforces them with an include-layering check and by compiling every public header standalone with `-fno-exceptions -fno-rtti` (Section 2.3).
 3. **Own fixed-size matrices, not Eigen.** Rows are padded to 64 bytes and the padding lanes are kept at zero, so the five kernels the estimator needs run full-width SIMD loops with no remainder handling (Section 5.2).
 4. **Exact integers at the edges, doubles inside.** Timestamps are `int64` nanoseconds. Prices and quantities are `int64` fixed-point with scale $10^{-8}$, which is exact for every Binance value. The model computes in IEEE double with no fast-math and no FMA contraction, so a run is reproducible (Section 4.3).
-5. **One 64-byte event record everywhere.** The same `MarketEvent` bytes serve as ring slots, NumPy structured arrays and memory-mapped `.plev` files. Ingestion is zero-copy from a file all the way to the engine (Section 7).
+5. **One 64-byte event record everywhere.** The same `MarketEvent` bytes serve as ring slots, NumPy structured arrays and memory-mapped `.ftev` files. Ingestion is zero-copy from a file all the way to the engine (Section 7).
 6. **Arrays of structures for transport, structures of arrays for model state.** Events are consumed whole, while model state is swept across channels and coordinates (Section 5.1).
 7. **Deterministic single-threaded engine by default.** Optionally, the estimator moves to a second core and publishes parameters through a seqlock; this resolves decision 4 of the math spec (Section 6). Backtests and tests always use the deterministic mode. Phase 3 measured both (Section 6.1): split mode cuts the hot thread's tick-to-quote time about 6 times, with parameters lagging by a median of one estimator step.
 8. **128-byte false-sharing separation.** This covers the 128-byte cache lines of Apple M-series cores, measured on the development machine, and x86 adjacent-line prefetching. Data arrays use 64-byte alignment.
-9. **No exceptions or RTTI.** Errors are status codes plus counters. Configuration is checked by `validate()`, which returns the first violated condition; as built, no PulseLOB code throws (Section 4.2).
+9. **No exceptions or RTTI.** Errors are status codes plus counters. Configuration is checked by `validate()`, which returns the first violated condition; as built, no Flowtell code throws (Section 4.2).
 10. **Python packaging via scikit-build-core and pybind11**, with the version read from `VERSION`.
 11. **A data constraint found in this phase.** Binance's public archives have **no spot top-of-book data at any date**. They have futures top-of-book only for 2023-05-16 to 2024-03-30 (BTCUSDT). This affects Phases 4 and 5; Section 7.4 gives the options.
 12. **Information-form estimator by default (Phase 3).** Both back-ends of math_spec Section 5.4.1 are implemented. The information form (stored $\mathbf M$, fresh Cholesky solve per event) is 2.7 times faster than the square-root (Potter) form at $D=4$ and matches the definition-level reference about 300 times more closely. Potter remains selectable as a template argument.
@@ -32,11 +32,11 @@ This document fixes how the mathematics of the spec becomes software. Everything
 ## 1. Repository layout
 
 ```text
-PulseLOB/
+Flowtell/
 ├── CMakeLists.txt                 root build: core target, header contract, sub-projects  (built)
 ├── CMakePresets.json              debug / asan / tsan / release / bench presets            (built)
 ├── cmake/                         options, warnings + FP policy, sanitizers, pinned deps   (built)
-├── include/pulselob/              public C++ headers (header-only core)
+├── include/flowtell/              public C++ headers (header-only core)
 │   ├── version.hpp.in             generated from VERSION                                   (built)
 │   ├── core/                      platform constants, time, fixed point, fixed matrices,
 │   │                              model shape, psi, linear algebra, FTZ guard, seqlock     (built)
@@ -47,10 +47,10 @@ PulseLOB/
 │   ├── engine/                    configuration, decision layer, inline engine, split
 │   │                              engine, replay driver, Signal, counters                  (built)
 │   ├── synth/                     Ogata simulator, synthetic MarketEvent streams           (built)
-│   └── sim/                       market-making simulator                                  (Phase 5)
-├── bindings/module.cpp            pybind11 module pulselob._core                           (built)
-├── tools/replay.cpp               native replay driver pulselob-replay                     (built)
-├── python/pulselob/               Python package: schema, .plev I/O, config, Engine,
+│   └── sim/                       market-making simulator and quoters                     (built)
+├── bindings/module.cpp            pybind11 module flowtell._core                           (built)
+├── tools/replay.cpp               native replay driver flowtell-replay                     (built)
+├── python/flowtell/               Python package: schema, .ftev I/O, config, Engine,
 │                                  synth, data (recorder, archive), bench                   (built)
 │                                  simulator, analysis                                      (Phase 5–6)
 ├── tests/cpp/                     GoogleTest unit, equivalence, stress tests; alloc proof  (built)
@@ -65,7 +65,7 @@ PulseLOB/
 └── .github/workflows/             CI, weekly research run, tag-driven releases             (built)
 ```
 
-The prompt for this project suggested `include/hawkes_toxicity/`. The headers live under `include/pulselob/` instead, to match the project and package name.
+The prompt for this project suggested `include/hawkes_toxicity/`. The headers live under `include/flowtell/` instead, to match the project and package name.
 
 ---
 
@@ -81,7 +81,7 @@ The prompt for this project suggested `include/hawkes_toxicity/`. The headers li
 | `control` | quoting law, pull and kill-switch state machines, message throttling | 8 | `core`, `hawkes` | 3 |
 | `engine` | per-event pipeline (spec Section 9), counters, snapshot/restore, replay driver | 9 | `core`, `feed`, `hawkes`, `control` | 3 |
 | `synth` | exact Ogata simulation of the model with piecewise parameters; MarketEvent streams with ground truth | 3 | `core`, `feed` | 4 |
-| `sim` | latency and queue-position simulator, fills, fees, PnL, markouts | (Phase 5 spec) | `core`, `feed`, `engine` | 5 |
+| `sim` | event-driven market-making simulator (latency, queue position, fills, fees, P&L) and strategy quoters | 8 | `core`, `feed`, `control`, `hawkes`, `engine` | 5 (built; [backtest.md](backtest.md)) |
 | bindings, tools | pybind11 module; native replay driver | – | everything | 2 (schema), 4 (engine, data) |
 
 `hawkes` does not know about markets: it sees channels, times and marks. `feed` turns market events into those. This keeps the model testable against the spec's definitions without any market-data plumbing.
@@ -98,7 +98,7 @@ flowchart LR
   BV --> N["normalizer: decimal to e8, sweep aggregation, timestamps"]
   WS --> N
   SY --> N
-  N --> F[".plev files (memory-mapped)"]
+  N --> F[".ftev files (memory-mapped)"]
   N --> R["SPSC ring per venue"]
   F --> M["merge by ts_local"]
   R --> M
@@ -114,8 +114,8 @@ flowchart LR
 
 ### 2.3 How the boundaries are enforced (built)
 
-* **Layering.** [`scripts/check_layering.py`](../scripts/check_layering.py) parses every `#include` under `include/pulselob/<component>/` and fails CI if a component includes a component not listed for it in Section 2.1, or if a public header includes third-party code.
-* **Self-contained, exception-free headers.** CMake generates one translation unit per public header, containing only that `#include`, and compiles all of them as the `pulselob_header_check` target with `-fno-exceptions -fno-rtti` and the full warning set. A header that relies on a transitive include, throws, or uses RTTI fails the build.
+* **Layering.** [`scripts/check_layering.py`](../scripts/check_layering.py) parses every `#include` under `include/flowtell/<component>/` and fails CI if a component includes a component not listed for it in Section 2.1, or if a public header includes third-party code.
+* **Self-contained, exception-free headers.** CMake generates one translation unit per public header, containing only that `#include`, and compiles all of them as the `flowtell_header_check` target with `-fno-exceptions -fno-rtti` and the full warning set. A header that relies on a transitive include, throws, or uses RTTI fails the build.
 * **Why not C++20 named modules.** Module support needs CMake 3.28+ with the Ninja generator, and dependency scanning, which AppleClang has supported unevenly. pybind11 and GoogleTest are not modular, so the build would have to mix modules and headers. Since the engine is templated on the model shape, it must stay header-visible anyway. Every benefit modules would give here (no leaking includes, explicit dependencies) is delivered by the two checks above.
 
 ---
@@ -126,23 +126,23 @@ flowchart LR
 
 | Target | Kind | Contents |
 |---|---|---|
-| `pulselob::pulselob` | INTERFACE | public headers, C++20, FP policy (Section 4.3) |
-| `pulselob::warnings` | INTERFACE | warning set for PulseLOB's own code only |
-| `pulselob_header_check` | OBJECT | one TU per public header, `-fno-exceptions -fno-rtti` |
-| `pulselob_tests` | executable | GoogleTest unit tests, registered with CTest |
-| `pulselob_bench` | executable | Google Benchmark micro-benchmarks |
-| `_core` | Python module | pybind11 extension, installed as `pulselob/_core` |
+| `flowtell::flowtell` | INTERFACE | public headers, C++20, FP policy (Section 4.3) |
+| `flowtell::warnings` | INTERFACE | warning set for Flowtell's own code only |
+| `flowtell_header_check` | OBJECT | one TU per public header, `-fno-exceptions -fno-rtti` |
+| `flowtell_tests` | executable | GoogleTest unit tests, registered with CTest |
+| `flowtell_bench` | executable | Google Benchmark micro-benchmarks |
+| `_core` | Python module | pybind11 extension, installed as `flowtell/_core` |
 
 ### 3.2 Options and presets
 
 | Option | Default | Meaning |
 |---|---|---|
-| `PULSELOB_BUILD_TESTS` | ON | GoogleTest unit tests |
-| `PULSELOB_BUILD_BENCHMARKS` | OFF | Google Benchmark |
-| `PULSELOB_BUILD_PYTHON` | OFF | pybind11 module (ON under pip) |
-| `PULSELOB_WARNINGS_AS_ERRORS` | OFF | `-Werror` (ON in CI) |
-| `PULSELOB_NATIVE_ARCH` | OFF | `-march=native` or `-mcpu=native`; benchmarks only |
-| `PULSELOB_SANITIZERS` | empty | `address;undefined` or `thread` |
+| `FLOWTELL_BUILD_TESTS` | ON | GoogleTest unit tests |
+| `FLOWTELL_BUILD_BENCHMARKS` | OFF | Google Benchmark |
+| `FLOWTELL_BUILD_PYTHON` | OFF | pybind11 module (ON under pip) |
+| `FLOWTELL_WARNINGS_AS_ERRORS` | OFF | `-Werror` (ON in CI) |
+| `FLOWTELL_NATIVE_ARCH` | OFF | `-march=native` or `-mcpu=native`; benchmarks only |
+| `FLOWTELL_SANITIZERS` | empty | `address;undefined` or `thread` |
 
 The presets are `debug`, `asan` (Debug with AddressSanitizer and UBSan), `tsan` (RelWithDebInfo with ThreadSanitizer), `release` and `bench` (Release, benchmarks, native tuning). Usage: `cmake --preset release && cmake --build --preset release && ctest --preset release`.
 
@@ -167,7 +167,7 @@ Third-party code is included with `SYSTEM`, so the project's warning set and `-W
 | C++ clang-18 tsan | Ubuntu 24.04 x86-64 | Clang 18 | RelWithDebInfo, ThreadSanitizer |
 | C++ appleclang arm64 release | macOS, latest GitHub arm64 image | AppleClang | Release, `-Werror` |
 | Benchmarks compile | Ubuntu 24.04 | GCC 13 | bench preset (built, not run: CI timings are not meaningful) |
-| Python | Ubuntu (3.9, 3.12), macOS latest arm64 (3.12) | platform default | `pip install .[test]` (module and `pulselob-replay`), pytest: bindings parity, generator statistics, recorder (mock and local WebSocket server; never Binance), archive loader |
+| Python | Ubuntu (3.9, 3.12), macOS latest arm64 (3.12) | platform default | `pip install .[test]` (module and `flowtell-replay`), pytest: bindings parity, generator statistics, recorder (mock and local WebSocket server; never Binance), archive loader |
 
 The CMake minimum is 3.25 (presets v6, `FetchContent ... SYSTEM`). Development was done with CMake 4.3 and AppleClang 21 on an Apple M4.
 
@@ -200,7 +200,7 @@ The CMake minimum is 3.25 (presets v6, `FetchContent ... SYSTEM`). Development w
 * $0<\mu_{\min}<\mu_{\max}$; $c_\iota<1$; all rates positive and finite;
 * every instrument in the channel map present in the instrument table.
 
-As built, no PulseLOB code throws: every public header compiles with `-fno-exceptions`. `engine::validate(config)` returns `nullptr` or a static string naming the first violated condition (it checks every component's `validate` and their consistency), and the engine's constructor has the precondition that validation passed. The Python binding will turn a non-null result into `ValueError` (Phase 4).
+As built, no Flowtell code throws: every public header compiles with `-fno-exceptions`. `engine::validate(config)` returns `nullptr` or a static string naming the first violated condition (it checks every component's `validate` and their consistency), and the engine's constructor has the precondition that validation passed. The Python binding will turn a non-null result into `ValueError` (Phase 4).
 
 ### 4.3 Floating point
 
@@ -218,7 +218,7 @@ As built, no PulseLOB code throws: every public header compiles with `-fno-excep
 
 | Data | Layout | Reason |
 |---|---|---|
-| `MarketEvent` in rings, NumPy arrays and `.plev` files | AoS, 64-byte records | consumed whole, one record per event; one layout for all transports means zero copies |
+| `MarketEvent` in rings, NumPy arrays and `.ftev` files | AoS, 64-byte records | consumed whole, one record per event; one layout for all transports means zero copies |
 | Model state ($R$, $\boldsymbol\Theta$, $\mathbf U$, $\mathbf C$, vectors) | SoA, padded rows | the recursions sweep one quantity across all channels or coordinates (for example "multiply row $(q,n)$ of $R$ by $e_q$ for all $j$"), which vectorizes only if those values are contiguous |
 | `Signal` output | AoS, 128-byte records (for $D=4$) | one record per event for NumPy |
 | Cross-thread fields (ring counters, seqlock) | each on its own 128-byte block | no false sharing |
@@ -394,7 +394,7 @@ Each instrument has:
 * `maker_fee_bps` and `taker_fee_bps`;
 * `role` (`lead` or `quote`).
 
-The table travels with every dataset as `<file>.plev.json`, together with provenance: source URLs, the SHA-256 of each source file, and the normalizer version.
+The table travels with every dataset as `<file>.ftev.json`, together with provenance: source URLs, the SHA-256 of each source file, and the normalizer version.
 
 ### 7.4 Binance sources (verified against downloaded samples)
 
@@ -454,13 +454,13 @@ Size is `round_up(16 + 8D + 72, 64)` bytes, which is 128 for $D=4$.
 | 112 | int64 | `ask_px_e8` (rounded up to tick; 0 means not quoted) |
 | 120 | – | padding to 128 |
 
-### 7.7 `.plev` event files (built: `python/pulselob/plev.py`)
+### 7.7 `.ftev` event files (built: `python/flowtell/ftev.py`)
 
-A `.plev` file is a 64-byte header followed by `n` raw `MarketEvent` records starting at offset 64.
+A `.ftev` file is a 64-byte header followed by `n` raw `MarketEvent` records starting at offset 64.
 
 | Offset | Size | Field |
 |---|---|---|
-| 0 | 4 | magic `PLEV` |
+| 0 | 4 | magic `FTEV` |
 | 4 | 2 | schema version |
 | 6 | 2 | record size (64) |
 | 8 | 4 | header size (64) |
@@ -468,13 +468,13 @@ A `.plev` file is a 64-byte header followed by `n` raw `MarketEvent` records sta
 | 24 | 8 | creation time (Unix ns) |
 | 12, 32 | 4, 32 | reserved, zero |
 
-`open_plev` returns a read-only `numpy.memmap`, which the native code consumes without a copy (tested). The reader checks the magic, schema version, record size and exact file size. The sidecar holds the instrument table and provenance.
+`open_ftev` returns a read-only `numpy.memmap`, which the native code consumes without a copy (tested). The reader checks the magic, schema version, record size and exact file size. The sidecar holds the instrument table and provenance.
 
 ### 7.8 Schema versioning
 
 * `kMarketEventSchemaVersion` (currently 1) changes whenever any byte of the layout or the meaning of a field changes.
-* The Python mirror in `schema.py` is written independently and compared field by field with the layout the compiled module reports, **at import time**. A C++ change without the matching Python change, or the reverse, makes `import pulselob` fail.
-* `.plev` readers reject other schema versions instead of guessing.
+* The Python mirror in `schema.py` is written independently and compared field by field with the layout the compiled module reports, **at import time**. A C++ change without the matching Python change, or the reverse, makes `import flowtell` fail.
+* `.ftev` readers reject other schema versions instead of guessing.
 * The schema version is separate from the project version: a minor release may leave the schema unchanged.
 
 ### 7.9 Zero-copy contract for NumPy
@@ -526,7 +526,7 @@ std::size_t replay(EngineT&, std::span<const feed::MarketEvent>, Sink&) noexcept
 |---|---|---|---|---|
 | Layout and schema (sizes, offsets, alignment, padding, validation) | GoogleTest + `static_assert` | `tests/cpp` | all C++ jobs | 2 (built) |
 | Concurrency (SPSC) | GoogleTest under ThreadSanitizer | `tests/cpp` | tsan job | 2 (built) |
-| Python schema mirror, zero-copy, `.plev` | pytest | `tests/python` | python jobs | 2 (built) |
+| Python schema mirror, zero-copy, `.ftev` | pytest | `tests/python` | python jobs | 2 (built) |
 | Equivalence V1–V9 (recursions against brute force, 1e-10) | GoogleTest with direct-sum and quadrature references, and a 50-digit table for $\psi$ | `tests/cpp` | all C++ jobs | 3 (built) |
 | Whole-pipeline cross-check against a definition-level Python reference | GoogleTest reading `tests/fixtures/phase3_crosscheck.txt`; a CI job regenerates the fixture | `tests/cpp`, `research/phase3` | all C++ jobs, reference-fixture | 3 (built) |
 | Statistical V10 (regime-shift recovery, false-alarm rate) | GoogleTest, seeded | `tests/cpp` | all C++ jobs | 3 (built) |
@@ -544,7 +544,7 @@ std::size_t replay(EngineT&, std::span<const feed::MarketEvent>, Sink&) noexcept
 
 ### 9.3 Baseline measurements (Phase 2, real runs; Phase 3 results are in [benchmarks.md](benchmarks.md))
 
-These numbers are from `build/bench/bench/pulselob_bench` on an Apple M4 with AppleClang 21, Release with `-mcpu=native`, as the median of 5 repetitions. They are inputs to the Phase 3 cost model, not engine results.
+These numbers are from `build/bench/bench/flowtell_bench` on an Apple M4 with AppleClang 21, Release with `-mcpu=native`, as the median of 5 repetitions. They are inputs to the Phase 3 cost model, not engine results.
 
 | Benchmark | Median | What it tells us |
 |---|---|---|
@@ -559,29 +559,29 @@ These are throughput figures for independent calls. They are not latency distrib
 ## 10. Python package (built)
 
 ```text
-python/pulselob/
+python/flowtell/
 ├── __init__.py        public API, native_replay_path()
 ├── schema.py          MARKET_EVENT_DTYPE, SIGNAL_DTYPE, enums, exact decimal_to_e8, event builders;
 │                      both dtypes checked against the native layouts at import
-├── plev.py            .plev writer and memory-mapped reader, streaming PlevWriter, recover_plev
+├── ftev.py            .ftev writer and memory-mapped reader, streaming FtevWriter, recover_ftev
 ├── config.py          EngineConfig: every parameter under the C++ codec's key names; presets for the
 │                      default and exp3 banks; to_text() for the native tool
 ├── engine.py          Engine (run, step, heartbeat, set_inventory, state, counters, drain)
-├── synth/             scenarios, generate(), write() with ground truth; pulselob-synth
-├── data/recorder.py   live Binance recorder; pulselob-record
-├── data/binance_archive.py  data.binance.vision loader; pulselob-archive
-└── bench.py           python -m pulselob.bench
+├── synth/             scenarios, generate(), write() with ground truth; flowtell-synth
+├── data/recorder.py   live Binance recorder; flowtell-record
+├── data/binance_archive.py  data.binance.vision loader; flowtell-archive
+└── bench.py           python -m flowtell.bench
 ```
 
-**Engine bridge.** `pulselob._core.Engine` is one type-erased class over model shape (`default`, `exp3`), estimator (`cholesky`, `potter`) and mode (`inline`, `split`).
+**Engine bridge.** `flowtell._core.Engine` is one type-erased class over model shape (`default`, `exp3`), estimator (`cholesky`, `potter`) and mode (`inline`, `split`).
 
 * **Configuration.** It arrives as `{key: [values]}`, is applied through `engine/config_io.hpp` (the same codec the native tool and the cross-check test use), and is validated. A violation raises `ValueError` with the condition.
-* **`Engine.run(events, state_every=0)`.** The input is a MarketEvent array, a memory-mapped `.plev` file or a path, and it is read in place. Output arrays are allocated before the call: one Signal per event and, if requested, the model state every k-th model step (served and unconstrained parameters, branching matrix, stationary intensities, criticality, effective sample size, CUSUM statistics). The GIL is released for the whole loop, with flush-to-zero set for the duration.
+* **`Engine.run(events, state_every=0)`.** The input is a MarketEvent array, a memory-mapped `.ftev` file or a path, and it is read in place. Output arrays are allocated before the call: one Signal per event and, if requested, the model state every k-th model step (served and unconstrained parameters, branching matrix, stationary intensities, criticality, effective sample size, CUSUM statistics). The GIL is released for the whole loop, with flush-to-zero set for the duration.
 * **`Engine.step(event)`.** The same path for one event, for live loops. In split mode it does not wait for the estimator thread; `drain()` does.
 
-**Native tool.** `pulselob-replay` (`tools/replay.cpp`) is installed in the wheel and built in every C++ configuration. It reads a `.plev` file and the text configuration, and writes the raw Signal records. The Python tests require its output to equal `Engine.run` byte for byte.
+**Native tool.** `flowtell-replay` (`tools/replay.cpp`) is installed in the wheel and built in every C++ configuration. It reads a `.ftev` file and the text configuration, and writes the raw Signal records. The Python tests require its output to equal `Engine.run` byte for byte.
 
-**Packaging.** scikit-build-core builds the module and the tool. The `record` extra adds `websockets`. The console scripts are `pulselob-record`, `pulselob-archive` and `pulselob-synth`. The license is MIT.
+**Packaging.** scikit-build-core builds the module and the tool. The `record` extra adds `websockets`. The console scripts are `flowtell-record`, `flowtell-archive` and `flowtell-synth`. The license is MIT.
 
 ## 11. Assumptions and edge cases
 
@@ -590,7 +590,7 @@ python/pulselob/
 | Host is big-endian | compile-time error in the binding; the formats are little-endian |
 | `size_t` narrower than 64 bits | compile-time error in the ring (counter differences must convert losslessly) |
 | NumPy array not contiguous, wrong dtype, misaligned, not 1-D | `ValueError` with the reason; no silent copy inside the binding |
-| `.plev` with another schema version, bad magic, or truncated | `PlevFormatError` |
+| `.ftev` with another schema version, bad magic, or truncated | `FtevFormatError` |
 | Decimal with more than 8 nonzero decimals, or out of range | `parse_decimal_e8` returns nothing; the loader counts and rejects the row |
 | Spot timestamps changing from ms to µs between files | unit detected per file by magnitude and recorded in the flags |
 | Ring full | producer drops, counts, and injects a `RingOverflow` status event; the engine kill switch trips |
@@ -609,7 +609,7 @@ For the Phase 3 review:
 1. **The information-form estimator as the default back-end**, with Potter kept as an alternative (math_spec 5.4.1, [benchmarks.md](benchmarks.md) Section 6). This changes the spec 0.1.0 choice, on measured speed and accuracy.
 2. **Inline mode stays the default; split mode is for live quoting** below about 1 µs of tick-to-quote budget or above about 5 × 10^5 events/s.
 3. **The long-gap rule and the other spec 0.2.0 changes** (math_spec Appendix C).
-4. **The CUSUM threshold.** The inherited $b_{\mathrm{cs}}=14$ gives 32 false alarms per hour at $D=4$ on stationary data. Settled for now: interim default 30 (math_spec 0.2.1), with a calibration sweep in Phase 5.
+4. **The CUSUM threshold.** The inherited $b_{\mathrm{cs}}=14$ gives 32 false alarms per hour at $D=4$ on stationary data. Interim default 30 (math_spec 0.2.1) until Phase 5. Settled by the Phase 5 sweep: default 20 (math_spec 0.2.2), which detects every tested shift at about 24 false alarms per hour ([backtest.md](backtest.md#5-cusum-threshold-calibration)).
 5. **License.** Settled: MIT.
 
 ## References

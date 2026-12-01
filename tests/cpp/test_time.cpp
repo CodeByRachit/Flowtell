@@ -1,4 +1,4 @@
-#include "pulselob/core/time.hpp"
+#include "flowtell/core/time.hpp"
 
 #include <gtest/gtest.h>
 
@@ -8,7 +8,7 @@
 
 namespace {
 
-using pulselob::core::ns_to_seconds;
+using flowtell::core::ns_to_seconds;
 
 TEST(Time, DifferencesConvertExactlyAndAbsoluteStampsWouldNot) {
   // math_spec 4.7: absolute epoch nanoseconds lose precision as double; differences do not.

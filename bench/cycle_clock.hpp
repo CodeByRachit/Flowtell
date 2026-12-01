@@ -15,7 +15,7 @@
 #include <x86intrin.h>
 #endif
 
-namespace pulselob::bench {
+namespace flowtell::bench {
 
 // Reads the platform's constant-rate counter: CNTVCT_EL0 on AArch64 (ordered by an ISB), the TSC
 // on x86-64 (RDTSCP), steady_clock elsewhere.
@@ -111,4 +111,4 @@ class LatencyHistogram {
   double min_ = 1e300;
 };
 
-}  // namespace pulselob::bench
+}  // namespace flowtell::bench

@@ -1,4 +1,4 @@
-# PulseLOB 0.3.0 latency report
+# Flowtell 0.3.0 latency report
 
 CPU: Apple M4, counter 1000.000 MHz (resolution 1.00 ns), timer overhead 11.60 ns (subtracted)
 Stream: 600 s of simulated D=4 Hawkes flow, 153628 events (76801 trades, the rest book updates and heartbeats)

@@ -1,9 +1,9 @@
-// Python extension module pulselob._core (docs/architecture.md Section 10).
+// Python extension module flowtell._core (docs/architecture.md Section 10).
 //
 // Exposes the MarketEvent and Signal layouts, the engine (both model shapes, both estimator
 // back-ends, inline and split modes) with a zero-copy batch path that releases the GIL, the
 // synthetic Hawkes generator, and the exact Binance CSV parser. The Python package wraps these
-// in pulselob.Engine, pulselob.synth and pulselob.data.
+// in flowtell.Engine, flowtell.synth and flowtell.data.
 #include <pybind11/numpy.h>
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
@@ -20,26 +20,28 @@
 #include <string_view>
 #include <vector>
 
-#include "pulselob/core/fp_env.hpp"
-#include "pulselob/core/model_shape.hpp"
-#include "pulselob/engine/config.hpp"
-#include "pulselob/engine/config_io.hpp"
-#include "pulselob/engine/engine.hpp"
-#include "pulselob/engine/signal.hpp"
-#include "pulselob/engine/split_engine.hpp"
-#include "pulselob/feed/binance_csv.hpp"
-#include "pulselob/feed/market_event.hpp"
-#include "pulselob/hawkes/estimator.hpp"
-#include "pulselob/synth/hawkes_simulator.hpp"
-#include "pulselob/synth/market_stream.hpp"
-#include "pulselob/version.hpp"
+#include "flowtell/core/fp_env.hpp"
+#include "flowtell/core/model_shape.hpp"
+#include "flowtell/engine/config.hpp"
+#include "flowtell/engine/config_io.hpp"
+#include "flowtell/engine/engine.hpp"
+#include "flowtell/engine/signal.hpp"
+#include "flowtell/engine/split_engine.hpp"
+#include "flowtell/feed/binance_csv.hpp"
+#include "flowtell/feed/market_event.hpp"
+#include "flowtell/hawkes/estimator.hpp"
+#include "flowtell/sim/quoters.hpp"
+#include "flowtell/sim/simulator.hpp"
+#include "flowtell/synth/hawkes_simulator.hpp"
+#include "flowtell/synth/market_stream.hpp"
+#include "flowtell/version.hpp"
 
 namespace py = pybind11;
-using pulselob::feed::MarketEvent;
-namespace pl = pulselob;
+using flowtell::feed::MarketEvent;
+namespace pl = flowtell;
 
 static_assert(std::endian::native == std::endian::little,
-              "the NumPy dtypes and .plev files are little-endian");
+              "the NumPy dtypes and .ftev files are little-endian");
 
 namespace {
 
@@ -98,7 +100,7 @@ const MarketEvent* as_events(const py::array& arr, std::size_t& n) {
     throw std::invalid_argument("events must be a 1-D array");
   }
   if (static_cast<std::size_t>(arr.itemsize()) != sizeof(MarketEvent)) {
-    throw std::invalid_argument("events must use pulselob.MARKET_EVENT_DTYPE (itemsize " +
+    throw std::invalid_argument("events must use flowtell.MARKET_EVENT_DTYPE (itemsize " +
                                 std::to_string(sizeof(MarketEvent)) + ")");
   }
   if ((arr.flags() & py::array::c_style) == 0) {
@@ -492,7 +494,7 @@ class PyEngine {
   std::size_t P() const { return impl_->P(); }
   std::uint64_t steps() const { return impl_->steps(); }
   std::string repr() const {
-    return "<pulselob._core.Engine shape=" + shape_ + " estimator=" + estimator_ + " mode=" + mode_ + ">";
+    return "<flowtell._core.Engine shape=" + shape_ + " estimator=" + estimator_ + " mode=" + mode_ + ">";
   }
 
  private:
@@ -602,6 +604,10 @@ py::array_t<std::uint8_t> build_market_events(
     opt.constant_marks = py::cast<bool>(o["constant_marks"]);
   if (o.contains("latency_ns"))
     opt.latency_ns = py::cast<std::array<std::int64_t, 2>>(o["latency_ns"]);
+  if (o.contains("fair_value"))
+    opt.fair_value = py::cast<bool>(o["fair_value"]);
+  if (o.contains("impact_e8"))
+    opt.impact_e8 = py::cast<std::array<std::int64_t, 2>>(o["impact_e8"]);
   std::vector<MarketEvent> out;
   {
     py::gil_scoped_release release;
@@ -651,10 +657,165 @@ py::tuple parse_binance_csv(const py::bytes& data, const std::string& kind, std:
   return py::make_tuple(events_to_array(out), stats);
 }
 
+// ---------------------------------------------------------------------------------------------
+// Market-making simulator (Phase 5).
+// ---------------------------------------------------------------------------------------------
+template <class T>
+T get(const py::dict& d, const char* k, T fallback) {
+  return d.contains(k) ? py::cast<T>(d[k]) : fallback;
+}
+
+template <class Quoter>
+py::dict run_sim(const MarketEvent* ev, std::size_t n, Quoter& q, const pl::sim::SimConfig& sc) {
+  pl::sim::Simulator s(sc);
+  {
+    py::gil_scoped_release release;
+    const pl::core::FlushToZeroGuard ftz;
+    s.run(std::span<const MarketEvent>(ev, n), q);
+  }
+  const auto& f = s.fills();
+  const auto& smp = s.samples();
+  const auto nf = static_cast<py::ssize_t>(f.size());
+  const auto ns = static_cast<py::ssize_t>(smp.size());
+  py::array_t<std::int64_t> t_ex(nf), t_loc(nf), px(nf), qty(nf);
+  py::array_t<std::int8_t> side(nf);
+  py::array_t<double> fee(nf);
+  for (py::ssize_t i = 0; i < nf; ++i) {
+    const auto& x = f[static_cast<std::size_t>(i)];
+    t_ex.mutable_at(i) = x.t_exchange_ns;
+    t_loc.mutable_at(i) = x.t_local_ns;
+    px.mutable_at(i) = x.px_e8;
+    qty.mutable_at(i) = x.qty_e8;
+    side.mutable_at(i) = x.side;
+    fee.mutable_at(i) = x.fee;
+  }
+  py::array_t<std::int64_t> st(ns);
+  py::array_t<double> mid(ns), inv(ns), cash(ns), pnl(ns);
+  for (py::ssize_t i = 0; i < ns; ++i) {
+    const auto& x = smp[static_cast<std::size_t>(i)];
+    st.mutable_at(i) = x.t_local_ns;
+    mid.mutable_at(i) = x.mid;
+    inv.mutable_at(i) = x.inventory;
+    cash.mutable_at(i) = x.cash;
+    pnl.mutable_at(i) = x.pnl;
+  }
+  const auto& k = s.stats();
+  py::dict stats;
+  stats["orders"] = k.orders;
+  stats["cancels"] = k.cancels;
+  stats["rejects"] = k.rejects;
+  stats["fills"] = k.fills;
+  stats["cancel_race_fills"] = k.cancel_race_fills;
+  stats["volume"] = k.volume;
+  stats["notional"] = k.notional;
+  stats["fees"] = k.fees;
+  stats["final_inventory"] = k.final_inventory;
+  stats["final_cash"] = k.final_cash;
+  stats["final_mid"] = k.final_mid;
+  stats["pnl"] = k.pnl;
+  stats["pnl_flattened"] = k.pnl_flattened;
+  py::dict fills;
+  fills["t_exchange_ns"] = t_ex;
+  fills["t_local_ns"] = t_loc;
+  fills["px_e8"] = px;
+  fills["qty_e8"] = qty;
+  fills["side"] = side;
+  fills["fee"] = fee;
+  py::dict samples;
+  samples["t_local_ns"] = st;
+  samples["mid"] = mid;
+  samples["inventory"] = inv;
+  samples["cash"] = cash;
+  samples["pnl"] = pnl;
+  py::dict out;
+  out["fills"] = fills;
+  out["samples"] = samples;
+  out["stats"] = stats;
+  return out;
+}
+
+pl::sim::AsParams as_params(const py::dict& a) {
+  pl::sim::AsParams p{};
+  p.quote_instrument = get<std::uint16_t>(a, "quote_instrument", p.quote_instrument);
+  p.tick_e8 = get<std::int64_t>(a, "tick_e8", p.tick_e8);
+  p.gamma = get<double>(a, "gamma", p.gamma);
+  p.k = get<double>(a, "k", p.k);
+  p.horizon_s = get<double>(a, "horizon_s", p.horizon_s);
+  p.sigma2 = get<double>(a, "sigma2", p.sigma2);
+  p.q_max = get<double>(a, "q_max", p.q_max);
+  p.delta_max = get<double>(a, "delta_max", p.delta_max);
+  p.requote_s = get<double>(a, "requote_s", p.requote_s);
+  if (!(p.gamma > 0 && p.k > 0 && p.horizon_s > 0 && p.sigma2 >= 0 && p.q_max > 0 && p.tick_e8 > 0)) {
+    throw std::invalid_argument("invalid Avellaneda-Stoikov parameters");
+  }
+  return p;
+}
+
+py::dict simulate(const py::array& events, const py::dict& strategy, const py::dict& simcfg) {
+  std::size_t n = 0;
+  const MarketEvent* ev = as_events(events, n);
+  pl::sim::SimConfig sc{};
+  sc.quote_instrument = get<std::uint16_t>(simcfg, "quote_instrument", sc.quote_instrument);
+  sc.order_latency_ns = get<std::int64_t>(simcfg, "order_latency_ns", sc.order_latency_ns);
+  sc.cancel_latency_ns = get<std::int64_t>(simcfg, "cancel_latency_ns", sc.cancel_latency_ns);
+  sc.quote_size_e8 = get<std::int64_t>(simcfg, "quote_size_e8", sc.quote_size_e8);
+  sc.q_max = get<double>(simcfg, "q_max", sc.q_max);
+  sc.maker_fee_bps = get<double>(simcfg, "maker_fee_bps", sc.maker_fee_bps);
+  sc.taker_fee_bps = get<double>(simcfg, "taker_fee_bps", sc.taker_fee_bps);
+  sc.sample_ns = get<std::int64_t>(simcfg, "sample_ns", sc.sample_ns);
+  const std::string queue = get<std::string>(simcfg, "queue", "pessimistic");
+  if (queue == "proportional") {
+    sc.queue = pl::sim::QueueModel::Proportional;
+  } else if (queue != "pessimistic") {
+    throw std::invalid_argument("queue must be 'pessimistic' or 'proportional'");
+  }
+  if (sc.order_latency_ns < 0 || sc.cancel_latency_ns < 0 || sc.quote_size_e8 <= 0 || !(sc.q_max > 0) ||
+      sc.sample_ns <= 0) {
+    throw std::invalid_argument("invalid simulator configuration");
+  }
+  const std::string type = py::cast<std::string>(strategy["type"]);
+  if (type == "naive_as") {
+    pl::sim::NaiveAs q(as_params(py::cast<py::dict>(strategy["as"])));
+    return run_sim(ev, n, q, sc);
+  }
+  if (type == "vpin_as") {
+    const py::dict v = py::cast<py::dict>(strategy["vpin"]);
+    pl::sim::VpinParams vp{};
+    vp.bucket_volume = get<double>(v, "bucket_volume", vp.bucket_volume);
+    vp.buckets = get<std::size_t>(v, "buckets", vp.buckets);
+    vp.widen = get<double>(v, "widen", vp.widen);
+    vp.pull_threshold = get<double>(v, "pull_threshold", vp.pull_threshold);
+    if (!(vp.bucket_volume > 0) || vp.buckets == 0 || vp.buckets > 512) {
+      throw std::invalid_argument("invalid VPIN parameters");
+    }
+    pl::sim::VpinAs q(as_params(py::cast<py::dict>(strategy["as"])), vp);
+    return run_sim(ev, n, q, sc);
+  }
+  if (type == "engine") {
+    const auto cfg = config_from_dict<DefaultShape>(py::cast<py::dict>(strategy["config"]));
+    const std::string est = get<std::string>(strategy, "estimator", "cholesky");
+    if (est == "cholesky") {
+      auto e =
+          std::make_unique<pl::engine::Engine<DefaultShape, pl::hawkes::CholeskyEstimator<DefaultShape>>>(
+              cfg);
+      pl::sim::EngineQuoter<std::remove_reference_t<decltype(*e)>> q(*e);
+      return run_sim(ev, n, q, sc);
+    }
+    if (est == "potter") {
+      auto e =
+          std::make_unique<pl::engine::Engine<DefaultShape, pl::hawkes::PotterEstimator<DefaultShape>>>(cfg);
+      pl::sim::EngineQuoter<std::remove_reference_t<decltype(*e)>> q(*e);
+      return run_sim(ev, n, q, sc);
+    }
+    throw std::invalid_argument("estimator must be 'cholesky' or 'potter'");
+  }
+  throw std::invalid_argument("strategy type must be 'naive_as', 'vpin_as' or 'engine'");
+}
+
 }  // namespace
 
 PYBIND11_MODULE(_core, m) {
-  m.doc() = "PulseLOB native core";
+  m.doc() = "Flowtell native core";
   m.attr("__version__") = pl::kVersionString;
   m.attr("MARKET_EVENT_SCHEMA_VERSION") = pl::feed::kMarketEventSchemaVersion;
   m.attr("MARKET_EVENT_ITEMSIZE") = sizeof(MarketEvent);
@@ -685,6 +846,8 @@ PYBIND11_MODULE(_core, m) {
   m.def("build_market_events", &build_market_events, py::arg("t_s"), py::arg("channel"), py::arg("seed"),
         py::arg("options") = py::dict(),
         "Convert channel events to MarketEvent bytes (two-instrument market).");
+  m.def("simulate", &simulate, py::arg("events"), py::arg("strategy"), py::arg("sim"),
+        "Run one market-making strategy through the event-driven simulator (GIL released).");
   m.def("parse_binance_csv", &parse_binance_csv, py::arg("data"), py::arg("kind"), py::arg("instrument"),
         py::arg("latency_ns") = 0, py::arg("merge_sweeps") = true,
         "Parse a data.binance.vision aggTrades or bookTicker CSV into MarketEvent bytes.");

@@ -8,7 +8,7 @@
 #include <cstddef>
 #include <vector>
 
-namespace pulselob::testkit {
+namespace flowtell::testkit {
 
 class GaussLegendre30 {
  public:
@@ -111,4 +111,4 @@ inline double erlang_kernel(std::size_t r, double beta, double s) {
   return r == 1 ? beta * std::exp(-beta * s) : beta * beta * s * std::exp(-beta * s);
 }
 
-}  // namespace pulselob::testkit
+}  // namespace flowtell::testkit

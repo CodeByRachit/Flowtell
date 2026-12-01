@@ -6,13 +6,45 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-01
+
+Phase 5: an event-driven market-making simulator and the five-strategy comparative backtest.
+
+### Highlights
+
+- **Realistic execution.** Order and cancel latency (cancel races are real), FIFO queue position from top-of-book data, post-only rejection, fees and inventory limits.
+- **Five strategies compared on equal terms.** Naive AS, VPIN-adjusted AS, static single-venue Hawkes, static cross-venue Hawkes and the online method, with every parameter calibrated on a training window that precedes the evaluation window.
+- **Honest results.** Cross-venue information removes most short-horizon adverse selection on synthetic stale-quote markets, but online adaptation did not beat a static cross-venue fit there. On one real day (LTCUSDT) the VPIN baseline lost the least and the online strategy came second; every strategy lost money.
+- **CUSUM threshold calibrated.** The default is now 20 (from 30): it detects every tested regime shift, at about 24 false alarms per hour; 30 missed most of them.
+- **Renamed to Flowtell.**
+
+### Added
+
+- `include/flowtell/sim/`: the simulator (`simulator.hpp`) and quoters (`quoters.hpp`: naive AS, VPIN-AS, an engine adapter).
+- `flowtell.backtest` and `flowtell-backtest`: training-window calibration, strategy specifications and metrics.
+  - **Calibrated quantities:** variance rate, fill-depth decay, cross-impact regression, VPIN bucket and threshold, offline Hawkes fit, and the kill-switch threshold.
+  - **Metrics:** P&L, flattened P&L, Sharpe, drawdown, P&L per volume, markouts at 50 ms, 200 ms, 1 s and 5 s, fill rate, inventory variance and cancel-to-fill ratio.
+- Static model mode: `online_estimation = false` keeps the parameters at the served prior while the signals keep updating.
+- A fair-value price model for synthetic data (`fair_value=True`): a perp move leaves spot quotes stale until spot trades.
+- `research/phase5/`: the CUSUM threshold sweep and the backtest study. Results are in `bench/results/` and `docs/backtest.md`.
+- `flowtell-archive --perp-tick/--spot-tick` options for symbols other than BTCUSDT.
+- Tests: 10 C++ simulator and quoter tests, a test of the default CUSUM threshold against the previous 30, and 6 Python backtest tests (metric definitions, impact recovery, no look-ahead, determinism, strategy specifications).
+
+### Changed
+
+- **The project is renamed from PulseLOB to Flowtell.**
+  - The Python package is `flowtell`, the C++ namespace and include path are `flowtell`, and the command-line tools are `flowtell-*`.
+  - Event files use the extension `.ftev` and magic `FTEV`. Files written by earlier versions (`PLEV`) still open.
+- The default CUSUM threshold is now 20, chosen by the Phase 5 sweep; math_spec is spec version 0.2.2.
+- The README is shorter and leads with measured results.
+
 ## [0.4.0] - 2026-11-20
 
 Phase 4: Python bindings, synthetic data with ground truth, and Binance data infrastructure.
 
 ### Highlights
 
-- **Python at native speed.** `pulselob.Engine.run` reads NumPy arrays and memory-mapped `.plev` files without copying and releases the GIL. It processes 1.82 M events/s, against 1.77 M/s for the native C++ driver, and the outputs are byte-identical.
+- **Python at native speed.** `flowtell.Engine.run` reads NumPy arrays and memory-mapped `.ftev` files without copying and releases the GIL. It processes 1.82 M events/s, against 1.77 M/s for the native C++ driver, and the outputs are byte-identical.
 - **Synthetic data with ground truth.** Five scenarios: calm, two-sided noise, lead-lag bursts, regime shift and flash crash. The simulation is exact Ogata thinning in C++, at about 9 M events/s, and every dataset ships with its true intensities and regime parameters.
 - **Live Binance recorder.** Records Spot and USD-M perpetual trades and top of book. The USD-M trade stream now lives on the `/market` path, and a silence watchdog catches subscriptions that connect but never send data.
 - **Historical archive loader.** Parses data.binance.vision exactly, with no floating point, and verifies SHA-256 checksums. It never fabricates a spot order book.
@@ -20,20 +52,20 @@ Phase 4: Python bindings, synthetic data with ground truth, and Binance data inf
 
 ### Added
 
-- Python engine (`pulselob.Engine`) over every model shape (`default`, `exp3`), estimator (`cholesky`, `potter`) and mode (`inline`, `split`).
-  - `run()` reads a NumPy array or a memory-mapped `.plev` file in place, releases the GIL, and fills pre-allocated output: one Signal per event and, optionally, sampled model states.
+- Python engine (`flowtell.Engine`) over every model shape (`default`, `exp3`), estimator (`cholesky`, `potter`) and mode (`inline`, `split`).
+  - `run()` reads a NumPy array or a memory-mapped `.ftev` file in place, releases the GIL, and fills pre-allocated output: one Signal per event and, optionally, sampled model states.
   - `step()`, `heartbeat()`, `set_inventory()`, `state()` and `counters()` serve live loops.
   - Batch throughput is 1.82 M events/s, the same as the native driver (1.77 M events/s).
-- `pulselob.EngineConfig`, every engine parameter under the key names of the new C++ codec `engine/config_io.hpp`. The bindings, the native tool and the cross-check test all use that codec.
-- `pulselob-replay`, a native replay tool shipped in the wheel. Its output equals `Engine.run` byte for byte, which the tests check.
-- `pulselob.synth` and `include/pulselob/synth/`: exact Ogata simulation with piecewise parameters and five scenarios (calm, two-sided noise, lead-lag bursts, regime shift, flash crash). Output is `.plev` plus ground truth (true intensities, segments, jump times). Statistical tests cover time rescaling, stationary counts and an independent intensity recursion.
-- `pulselob.data.recorder` (`pulselob-record`), a live recorder for Binance Spot and USD-M perpetual trades and top of book, with endpoints and payloads verified against the live streams.
+- `flowtell.EngineConfig`, every engine parameter under the key names of the new C++ codec `engine/config_io.hpp`. The bindings, the native tool and the cross-check test all use that codec.
+- `flowtell-replay`, a native replay tool shipped in the wheel. Its output equals `Engine.run` byte for byte, which the tests check.
+- `flowtell.synth` and `include/flowtell/synth/`: exact Ogata simulation with piecewise parameters and five scenarios (calm, two-sided noise, lead-lag bursts, regime shift, flash crash). Output is `.ftev` plus ground truth (true intensities, segments, jump times). Statistical tests cover time rescaling, stationary counts and an independent intensity recursion.
+- `flowtell.data.recorder` (`flowtell-record`), a live recorder for Binance Spot and USD-M perpetual trades and top of book, with endpoints and payloads verified against the live streams.
   - Arrival-time stamps are monotonic and anchored to UTC.
   - Sweeps are merged.
   - Gaps, duplicates, disconnects and silent streams produce status events.
-  - Output is a crash-safe streaming `.plev` file.
+  - Output is a crash-safe streaming `.ftev` file.
   - Tests use mocks and a local WebSocket server, never Binance.
-- `pulselob.data.binance_archive` (`pulselob-archive`) and `feed/binance_csv.hpp`, which convert the data.binance.vision CSV archives.
+- `flowtell.data.binance_archive` (`flowtell-archive`) and `feed/binance_csv.hpp`, which convert the data.binance.vision CSV archives.
   - Parsing is exact, with no floating point, and the timestamp unit is detected per file.
   - Downloads are cached and verified against SHA-256 checksums.
   - Venues merge deterministically, and heartbeats are inserted on silences.
@@ -46,7 +78,7 @@ Phase 4: Python bindings, synthetic data with ground truth, and Binance data inf
 
 - The default CUSUM threshold is now 30, an interim conservative value; math_spec is spec version 0.2.1.
 - The test simulator is now the public `synth` component.
-- `.plev` gains a streaming writer (`PlevWriter`), crash recovery (`recover_plev`), and support for empty files.
+- `.ftev` gains a streaming writer (`FtevWriter`), crash recovery (`recover_ftev`), and support for empty files.
 
 ## [0.3.0] - 2026-11-20
 
@@ -72,7 +104,7 @@ Phase 3: the C++20 engine, its verification suite and real measurements.
   - `engine/engine.hpp`: the deterministic inline engine and the replay driver. `engine/split_engine.hpp`: the estimator on a second thread, fed through the SPSC ring, with parameters published through `core/seqlock.hpp`.
   - `core/psi.hpp`, `core/linalg.hpp`, `core/fp_env.hpp`: psi functions, deterministic fixed-order linear-algebra kernels, and the flush-to-zero guard.
 - Verification: about 60 new GoogleTest cases covering math_spec V1–V11. These include a definition-level Python reference of the whole pipeline (`research/phase3/crosscheck_reference.py`) whose fixture the C++ engine must match, a zero-allocation proof binary, a regime-shift recovery test, stress tests and determinism tests. All run under GCC 13, Clang 18 (ASan+UBSan, TSan) and AppleClang.
-- Benchmarks: a Google Benchmark suite and `pulselob_latency`, which reports tick-to-quote distributions, an in-situ component breakdown, the inline-versus-split experiment and open-loop latency. Results are in `docs/benchmarks.md`.
+- Benchmarks: a Google Benchmark suite and `flowtell_latency`, which reports tick-to-quote distributions, an in-situ component breakdown, the inline-versus-split experiment and open-loop latency. Results are in `docs/benchmarks.md`.
 - CI: a job that regenerates the reference fixture and compares it with the committed one.
 
 ### Changed
@@ -86,18 +118,18 @@ Phase 2: repository architecture, build system, memory layout and data schemas.
 
 ### Highlights
 
-- **One event record everywhere.** A 64-byte `MarketEvent` serves as ring slot, NumPy record and memory-mapped `.plev` record, so data move from file to engine without copying.
+- **One event record everywhere.** A 64-byte `MarketEvent` serves as ring slot, NumPy record and memory-mapped `.ftev` record, so data move from file to engine without copying.
 - **Strict build.** A CMake build with presets, dependencies pinned by SHA-256, `-ffp-contract=off` and no fast-math. Every public header compiles standalone with `-fno-exceptions -fno-rtti`.
 - **Lock-free SPSC ring.** A push and pop take 7.8 ns, and the ring is checked under ThreadSanitizer.
 - **Data finding.** Binance publishes no spot top-of-book archive. This shaped the Phase 4 plan.
 
 ### Added
 
-- `docs/architecture.md`: component boundaries and layering, build system, configuration and floating-point policy, memory layout with per-field byte budgets, threading model (inline or split estimator, SPSC rings, seqlock), data schemas verified against Binance archive samples, `.plev` file format, testing and benchmark methodology.
+- `docs/architecture.md`: component boundaries and layering, build system, configuration and floating-point policy, memory layout with per-field byte budgets, threading model (inline or split estimator, SPSC rings, seqlock), data schemas verified against Binance archive samples, `.ftev` file format, testing and benchmark methodology.
 - CMake build (minimum 3.25) with presets `debug`, `asan`, `tsan`, `release` and `bench`. Dependencies are pinned by SHA-256 (GoogleTest 1.15.2, Google Benchmark 1.9.1, pybind11 2.13.6). Strict warnings, `-ffp-contract=off`, and a refusal to configure with fast-math.
 - Header contract: every public header compiles standalone with `-fno-exceptions -fno-rtti`, and `scripts/check_layering.py` enforces component dependencies.
 - C++ headers: `core/platform.hpp`, `core/time.hpp`, `core/fixed_point.hpp` (exact e8 decimal parsing), `core/fixed_matrix.hpp` (64-byte-aligned padded containers), `core/model_shape.hpp`, `feed/market_event.hpp` (64-byte `MarketEvent` schema v1 with validation), `feed/spsc_ring.hpp` (wait-free SPSC ring).
-- pybind11 module `pulselob._core` (version, schema layout, zero-copy `validate_events`) and Python package `pulselob` (NumPy dtype mirror checked at import, `.plev` writer and memory-mapped reader), built with scikit-build-core from `pyproject.toml`.
+- pybind11 module `flowtell._core` (version, schema layout, zero-copy `validate_events`) and Python package `flowtell` (NumPy dtype mirror checked at import, `.ftev` writer and memory-mapped reader), built with scikit-build-core from `pyproject.toml`.
 - Tests: 21 GoogleTest cases (also run under ASan+UBSan and TSan) and 7 pytest cases. Baseline micro-benchmarks for `std::exp`, the SPSC ring and event validation.
 - CI jobs: C++ on GCC 13, Clang 18 (ASan+UBSan, TSan) and AppleClang arm64; benchmark compile; Python 3.9 and 3.12 on Linux and macOS; clang-format; include layering.
 
@@ -124,8 +156,9 @@ Phase 1: mathematical research and formulation.
 - `research/phase1/validate_math_spec.py`, numerical verification of the spec's claims plus the estimator-comparison experiments.
 - CI: markdown lint, offline link check, version consistency, and math validation. A tag-driven release workflow.
 
-[Unreleased]: https://github.com/CodeByRachit/PulseLOB/compare/v0.4.0...HEAD
-[0.4.0]: https://github.com/CodeByRachit/PulseLOB/compare/v0.3.0...v0.4.0
-[0.3.0]: https://github.com/CodeByRachit/PulseLOB/compare/v0.2.0...v0.3.0
-[0.2.0]: https://github.com/CodeByRachit/PulseLOB/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/CodeByRachit/PulseLOB/releases/tag/v0.1.0
+[Unreleased]: https://github.com/CodeByRachit/Flowtell/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/CodeByRachit/Flowtell/compare/v0.4.0...v0.5.0
+[0.4.0]: https://github.com/CodeByRachit/Flowtell/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/CodeByRachit/Flowtell/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/CodeByRachit/Flowtell/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/CodeByRachit/Flowtell/releases/tag/v0.1.0
