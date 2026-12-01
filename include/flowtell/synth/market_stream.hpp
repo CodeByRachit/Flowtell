@@ -31,6 +31,13 @@ struct StreamOptions {
   // Deterministic one-way latency per instrument, added to ts_local_ns (the engine clock); the
   // output is then stably re-sorted by ts_local_ns.
   std::array<std::int64_t, 2> latency_ns = {0, 0};
+  // Fair-value price model (Phase 5): a latent fair value F moves by impact_e8[venue] in the
+  // aggressor's direction on every trade; the perp mid tracks F on every perp event, the spot mid
+  // catches up only at spot events, and a spot (or perp) aggressor sweeps from the touch to F.
+  // Resting quotes on the lagging venue are therefore stale after a perp move: adverse selection
+  // that the cross-venue signal can anticipate. Off: the random-walk mid of Phase 4.
+  bool fair_value = false;
+  std::array<std::int64_t, 2> impact_e8 = {5'000'000, 1'000'000};  // 0.05 per perp trade, 0.01 per spot trade
 };
 
 inline std::vector<feed::MarketEvent> to_market_events(const std::vector<ChannelEvent>& ev, Rng& rng,
@@ -38,6 +45,11 @@ inline std::vector<feed::MarketEvent> to_market_events(const std::vector<Channel
   std::vector<feed::MarketEvent> out;
   out.reserve(ev.size() * 2 + 16);
   std::array<std::int64_t, 2> mid = opt.mid_e8;
+  double fair = static_cast<double>(opt.mid_e8[0]);
+  auto snap = [&](std::size_t inst) {
+    const double t = static_cast<double>(opt.tick_e8[inst]);
+    return static_cast<std::int64_t>(std::llround(fair / t)) * opt.tick_e8[inst];
+  };
   std::int64_t last_ns = opt.t0_ns;
   std::uint64_t seq = 1;
   auto push_book = [&](std::size_t inst, std::int64_t t) {
@@ -83,6 +95,12 @@ inline std::vector<feed::MarketEvent> to_market_events(const std::vector<Channel
     if (!opt.constant_marks) {
       levels = rng.uniform() < 0.85 ? 0 : 1 + static_cast<std::int64_t>(rng.uniform() * 3.0);
     }
+    if (opt.fair_value) {
+      // The aggressor trades toward fair value: sweep from the touch to F (at least the touch).
+      fair += (buy ? 1.0 : -1.0) * static_cast<double>(opt.impact_e8[inst]);
+      const std::int64_t gap = (buy ? 1 : -1) * (snap(inst) - mid[inst]) / tick - 1;
+      levels = std::max<std::int64_t>(levels, std::min<std::int64_t>(gap, 20));
+    }
     feed::MarketEvent e{};
     e.ts_exchange_ns = t;
     e.ts_local_ns = t + opt.latency_ns[inst];
@@ -102,7 +120,9 @@ inline std::vector<feed::MarketEvent> to_market_events(const std::vector<Channel
     e.flags = feed::event_flags::make(buy ? feed::Side::Buy : feed::Side::Sell,
                                       feed::TsResolution::Nanosecond, feed::event_flags::kSynthetic);
     out.push_back(e);
-    if (!opt.constant_marks) {
+    if (opt.fair_value) {
+      mid[inst] = snap(inst);  // the traded venue catches up with fair value
+    } else if (!opt.constant_marks) {
       mid[inst] += (buy ? 1 : -1) * levels * tick +
                    (rng.uniform() < 0.5 ? -tick : tick) * (rng.uniform() < 0.3 ? 1 : 0);
     }

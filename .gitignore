@@ -34,3 +34,4 @@ validation_full.txt
 
 # Local Claude Code settings
 .claude/settings.local.json
+/data/

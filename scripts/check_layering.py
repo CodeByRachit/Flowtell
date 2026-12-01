@@ -18,7 +18,7 @@ ALLOWED: dict[str, set[str]] = {
     "control": {"core", "hawkes"},
     "engine": {"core", "feed", "hawkes", "control"},
     "synth": {"core", "feed"},  # Phase 4: synthetic data
-    "sim": {"core", "feed", "engine"},  # Phase 5
+    "sim": {"core", "feed", "control", "hawkes", "engine"},  # Phase 5: simulator and quoters
 }
 THIRD_PARTY = ("pybind11/", "gtest/", "gmock/", "benchmark/", "Eigen/")
 INCLUDE_RE = re.compile(r'^\s*#\s*include\s*[<"]([^>"]+)[>"]', re.MULTILINE)

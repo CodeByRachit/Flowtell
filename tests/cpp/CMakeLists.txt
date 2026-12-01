@@ -23,7 +23,8 @@ add_executable(flowtell_tests
   test_regime.cpp
   test_concurrency.cpp
   test_crosscheck.cpp
-  test_data.cpp)
+  test_data.cpp
+  test_sim.cpp)
 target_include_directories(flowtell_tests PRIVATE "${FLOWTELL_TEST_SUPPORT_DIR}")
 target_compile_definitions(flowtell_tests PRIVATE FLOWTELL_FIXTURE_DIR="${FLOWTELL_FIXTURE_DIR}")
 target_link_libraries(flowtell_tests PRIVATE

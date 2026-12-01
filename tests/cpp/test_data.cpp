@@ -5,9 +5,9 @@
 #include <string_view>
 #include <vector>
 
-#include "hawkes_sim.hpp"
 #include "flowtell/engine/config_io.hpp"
 #include "flowtell/feed/binance_csv.hpp"
+#include "hawkes_sim.hpp"
 #include "test_config.hpp"
 
 namespace {

@@ -51,6 +51,14 @@ Each dataset has a ground-truth sidecar, `<file>.truth.npz`, holding:
 
 **Marks.** By default, sizes are log-normal and about 15% of trades sweep 1–3 levels, so marks vary realistically. The simulated process itself is unmarked: marks are independent with mean about 1, which is the normalization of math_spec Section 2.3. With `constant_marks=True`, sizes are 1, there are no sweeps and books are balanced. The engine's mark is then exactly 1, and the data follow exactly the model being estimated. Use this setting for estimator-recovery experiments.
 
+**Price model.** By default the mid is a random walk with sweeps. With `fair_value=True`, used by the Phase 5 backtest:
+
+- a latent fair value moves 0.05 per perp trade and 0.01 per spot trade, in the aggressor's direction;
+- the perp mid tracks the fair value;
+- the spot mid catches up only when spot trades, and spot aggressors sweep from the touch to the fair value.
+
+Resting spot quotes are therefore stale after a perp move, which is the adverse selection that the cross-venue signal is meant to anticipate ([backtest.md](backtest.md)).
+
 **Verification** (`tests/python/test_synth.py`):
 
 - The recorded intensities equal an independent Python recursion to 1e-9.

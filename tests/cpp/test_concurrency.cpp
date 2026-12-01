@@ -8,10 +8,10 @@
 #include <thread>
 #include <vector>
 
-#include "hawkes_sim.hpp"
 #include "flowtell/core/seqlock.hpp"
 #include "flowtell/engine/engine.hpp"
 #include "flowtell/engine/split_engine.hpp"
+#include "hawkes_sim.hpp"
 #include "report.hpp"
 #include "state_compare.hpp"
 #include "test_config.hpp"

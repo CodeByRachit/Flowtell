@@ -2,9 +2,9 @@
 
 | Field | Value |
 |---|---|
-| Document version | 0.4.0 |
+| Document version | 0.5.0 |
 | Phase | 2 (architecture), updated in 3 (engine as built) and 4 (bindings and data) |
-| Implements | [math_spec.md](math_spec.md), spec version 0.2.1 |
+| Implements | [math_spec.md](math_spec.md), spec version 0.2.2 |
 | Status | Engine, bindings and data layer built and verified; measurements in [benchmarks.md](benchmarks.md), data sources in [data.md](data.md) |
 | Date | 2026-11-20 |
 
@@ -47,7 +47,7 @@ Flowtell/
 │   ├── engine/                    configuration, decision layer, inline engine, split
 │   │                              engine, replay driver, Signal, counters                  (built)
 │   ├── synth/                     Ogata simulator, synthetic MarketEvent streams           (built)
-│   └── sim/                       market-making simulator                                  (Phase 5)
+│   └── sim/                       market-making simulator and quoters                     (built)
 ├── bindings/module.cpp            pybind11 module flowtell._core                           (built)
 ├── tools/replay.cpp               native replay driver flowtell-replay                     (built)
 ├── python/flowtell/               Python package: schema, .ftev I/O, config, Engine,
@@ -81,7 +81,7 @@ The prompt for this project suggested `include/hawkes_toxicity/`. The headers li
 | `control` | quoting law, pull and kill-switch state machines, message throttling | 8 | `core`, `hawkes` | 3 |
 | `engine` | per-event pipeline (spec Section 9), counters, snapshot/restore, replay driver | 9 | `core`, `feed`, `hawkes`, `control` | 3 |
 | `synth` | exact Ogata simulation of the model with piecewise parameters; MarketEvent streams with ground truth | 3 | `core`, `feed` | 4 |
-| `sim` | latency and queue-position simulator, fills, fees, PnL, markouts | (Phase 5 spec) | `core`, `feed`, `engine` | 5 |
+| `sim` | event-driven market-making simulator (latency, queue position, fills, fees, P&L) and strategy quoters | 8 | `core`, `feed`, `control`, `hawkes`, `engine` | 5 (built; [backtest.md](backtest.md)) |
 | bindings, tools | pybind11 module; native replay driver | – | everything | 2 (schema), 4 (engine, data) |
 
 `hawkes` does not know about markets: it sees channels, times and marks. `feed` turns market events into those. This keeps the model testable against the spec's definitions without any market-data plumbing.
@@ -609,7 +609,7 @@ For the Phase 3 review:
 1. **The information-form estimator as the default back-end**, with Potter kept as an alternative (math_spec 5.4.1, [benchmarks.md](benchmarks.md) Section 6). This changes the spec 0.1.0 choice, on measured speed and accuracy.
 2. **Inline mode stays the default; split mode is for live quoting** below about 1 µs of tick-to-quote budget or above about 5 × 10^5 events/s.
 3. **The long-gap rule and the other spec 0.2.0 changes** (math_spec Appendix C).
-4. **The CUSUM threshold.** The inherited $b_{\mathrm{cs}}=14$ gives 32 false alarms per hour at $D=4$ on stationary data. Settled for now: interim default 30 (math_spec 0.2.1), with a calibration sweep in Phase 5.
+4. **The CUSUM threshold.** The inherited $b_{\mathrm{cs}}=14$ gives 32 false alarms per hour at $D=4$ on stationary data. Interim default 30 (math_spec 0.2.1) until Phase 5. Settled by the Phase 5 sweep: default 20 (math_spec 0.2.2), which detects every tested shift at about 24 false alarms per hour ([backtest.md](backtest.md#5-cusum-threshold-calibration)).
 5. **License.** Settled: MIT.
 
 ## References

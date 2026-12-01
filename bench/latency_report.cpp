@@ -34,11 +34,11 @@
 #endif
 
 #include "cycle_clock.hpp"
-#include "hawkes_sim.hpp"
 #include "flowtell/core/fp_env.hpp"
 #include "flowtell/engine/engine.hpp"
 #include "flowtell/engine/split_engine.hpp"
 #include "flowtell/version.hpp"
+#include "hawkes_sim.hpp"
 #include "state_compare.hpp"
 #include "test_config.hpp"
 

@@ -28,6 +28,7 @@ research = ["scipy>=1.10", "mpmath>=1.3"]
 flowtell-record = "flowtell.data.recorder:main"
 flowtell-archive = "flowtell.data.binance_archive:main"
 flowtell-synth = "flowtell.synth:main"
+flowtell-backtest = "flowtell.backtest:main"
 
 [project.urls]
 Repository = "https://github.com/CodeByRachit/Flowtell"

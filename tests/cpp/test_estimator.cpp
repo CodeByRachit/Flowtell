@@ -6,10 +6,10 @@
 #include <memory>
 #include <vector>
 
-#include "hawkes_sim.hpp"
 #include "flowtell/core/linalg.hpp"
 #include "flowtell/hawkes/estimator.hpp"
 #include "flowtell/hawkes/model.hpp"
+#include "hawkes_sim.hpp"
 #include "report.hpp"
 #include "test_config.hpp"
 

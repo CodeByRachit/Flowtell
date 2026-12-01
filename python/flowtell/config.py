@@ -85,7 +85,7 @@ class EngineConfig:
     dwell_s: float = 10.0
     cusum_enabled: bool = True
     cusum_rho: float = 1.5
-    cusum_threshold: float = 30.0  # interim conservative default (spec 0.2.1)
+    cusum_threshold: float = 20.0  # calibrated by the Phase 5 sweep (spec 0.2.2)
     heartbeat_ns: int = 100_000_000
     rho_max: float = 0.97
     chi: float = 1.01
@@ -94,6 +94,7 @@ class EngineConfig:
     mu_min: float = 1e-4
     mu_max: float = 1e6
     v_ref_from_prior: bool = True
+    online_estimation: bool = True  # False: static model at the prior (Phase 5 baselines)
     x_cut: float = 50.0
     pivot_eta: float = 1e-15
     warmup_events: float = 200.0

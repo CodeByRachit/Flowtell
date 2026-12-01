@@ -7,9 +7,9 @@
 #include <memory>
 #include <vector>
 
-#include "hawkes_sim.hpp"
 #include "flowtell/core/linalg.hpp"
 #include "flowtell/engine/engine.hpp"
+#include "hawkes_sim.hpp"
 #include "state_compare.hpp"
 #include "test_config.hpp"
 

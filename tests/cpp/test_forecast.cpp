@@ -5,9 +5,9 @@
 #include <memory>
 #include <vector>
 
-#include "hawkes_sim.hpp"
 #include "flowtell/hawkes/forecast.hpp"
 #include "flowtell/hawkes/model.hpp"
+#include "hawkes_sim.hpp"
 #include "quadrature.hpp"
 #include "report.hpp"
 #include "test_config.hpp"

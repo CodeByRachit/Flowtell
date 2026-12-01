@@ -73,6 +73,7 @@ class Model {
   void init(const ModelConfig<Shape>& cfg) noexcept {
     bank_ = KernelBank<Shape>(cfg.beta, cfg.x_cut);
     heartbeat_ns_ = cfg.heartbeat_ns;
+    online_ = cfg.online_estimation;
     estimator_.init(cfg);
     detector_.init(cfg.cusum_enabled, cfg.cusum_rho, cfg.cusum_threshold, cfg.kappa_slow(), cfg.kappa_fast(),
                    cfg.dwell_s);
@@ -105,17 +106,21 @@ class Model {
       const auto i = static_cast<std::size_t>(channel);
       kernel_.regressor(bank_, z_);  // z(t-): pending batch excluded
       detector_.on_event(i);
-      estimator_.event(i, z_);
+      if (online_) {
+        estimator_.event(i, z_);
+      }
       n_eff_ += 1.0;
       ++counters_.events;
     } else {
       ++counters_.heartbeats;
     }
-    estimator_.replenish(step_count_ % P);
     ++step_count_;
-    estimator_.finish();
-    guard_.serve(estimator_.theta(), served_);
-    counters_.projections += static_cast<std::uint64_t>(std::popcount(served_.projected_rows));
+    if (online_) {
+      estimator_.replenish((step_count_ - 1) % P);
+      estimator_.finish();
+      guard_.serve(estimator_.theta(), served_);
+      counters_.projections += static_cast<std::uint64_t>(std::popcount(served_.projected_rows));
+    }
     served_.n_eff = n_eff_;
     served_.steps = step_count_;
     served_.flags = detector_.fast(t) ? Served<Shape>::kFlagFastForgetting : 0U;
@@ -155,10 +160,12 @@ class Model {
     core::matvec(served_.theta, Z_, dl);
     detector_.add_compensator(dl);
     const bool long_gap = dt_ns > heartbeat_ns_;
-    estimator_.interval(bank_, kernel_, it_, long_gap);
+    if (online_) {
+      estimator_.interval(bank_, kernel_, it_, long_gap);
+    }
     counters_.cutoffs += kernel_.decay(it_);
     n_eff_ *= it_.d;
-    if (long_gap) {
+    if (long_gap && online_) {
       estimator_.full_restore();
       ++counters_.long_gaps;
     }
@@ -181,6 +188,7 @@ class Model {
   std::uint64_t step_count_ = 0;
   double n_eff_ = 0.0;
   bool started_ = false;
+  bool online_ = true;
 };
 
 }  // namespace flowtell::hawkes

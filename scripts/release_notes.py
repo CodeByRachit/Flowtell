@@ -23,6 +23,7 @@ DOCS = [
     ("docs/architecture.md", "Architecture and engineering specification"),
     ("docs/benchmarks.md", "Benchmarks and the decisions they support"),
     ("docs/data.md", "Data sources, formats and known gaps"),
+    ("docs/backtest.md", "Market-making simulator and backtest results"),
     ("CHANGELOG.md", "Changelog"),
 ]
 
@@ -56,6 +57,7 @@ TITLES = {
     "0.2.0": "Architecture, build system and data schemas",
     "0.3.0": "C++20 engine, verification and benchmarks",
     "0.4.0": "Python bindings, synthetic data and Binance data tools",
+    "0.5.0": "Market-making simulator and comparative backtest",
 }
 
 

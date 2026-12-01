@@ -3,8 +3,8 @@
 #include <cmath>
 #include <cstdint>
 
-#include "hawkes_sim.hpp"
 #include "flowtell/control/quoting.hpp"
+#include "hawkes_sim.hpp"
 #include "test_config.hpp"
 
 namespace {

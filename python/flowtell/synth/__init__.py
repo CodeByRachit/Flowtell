@@ -170,11 +170,16 @@ class Dataset:
 
 def generate(scenario: Scenario | str, seed: int = 0, *, constant_marks: bool = False,
              latency_ns: tuple[int, int] = (0, 0), t0_ns: int = 1_700_000_000_000_000_000,
-             heartbeat_ns: int = 100_000_000, max_events: int = 50_000_000, **scenario_kwargs) -> Dataset:
+             heartbeat_ns: int = 100_000_000, max_events: int = 50_000_000, fair_value: bool = False,
+             impact_e8: tuple[int, int] = (5_000_000, 1_000_000), **scenario_kwargs) -> Dataset:
     """Simulate a scenario and build its MarketEvent stream with ground truth.
 
     constant_marks=True gives unit sizes, no sweeps and balanced books, so the engine's mark is
     exactly 1 and the data follow exactly the model the engine estimates.
+
+    fair_value=True selects the Phase 5 price model: a latent fair value moves by impact_e8[venue] per
+    aggressive trade, the perp mid tracks it, and the spot mid catches up only when spot trades, so
+    resting spot quotes go stale after perp moves (cross-venue adverse selection).
     """
     if isinstance(scenario, str):
         scenario = SCENARIOS[scenario](**scenario_kwargs)
@@ -188,6 +193,8 @@ def generate(scenario: Scenario | str, seed: int = 0, *, constant_marks: bool = 
         "heartbeat_ns": int(heartbeat_ns),
         "constant_marks": bool(constant_marks),
         "latency_ns": [int(latency_ns[0]), int(latency_ns[1])],
+        "fair_value": bool(fair_value),
+        "impact_e8": [int(impact_e8[0]), int(impact_e8[1])],
     }
     raw = _core.build_market_events(t_s, channel, int(seed) ^ 0x9E3779B97F4A7C15, options)
     events = raw.view(MARKET_EVENT_DTYPE)

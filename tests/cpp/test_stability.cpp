@@ -6,8 +6,8 @@
 #include <numeric>
 #include <vector>
 
-#include "hawkes_sim.hpp"
 #include "flowtell/hawkes/stability.hpp"
+#include "hawkes_sim.hpp"
 #include "report.hpp"
 #include "test_config.hpp"
 

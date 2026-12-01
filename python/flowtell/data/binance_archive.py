@@ -35,7 +35,7 @@ import numpy as np
 
 from .. import _core
 from ..ftev import write_ftev
-from ..schema import MARKET_EVENT_DTYPE, EventKind, Flags
+from ..schema import MARKET_EVENT_DTYPE, EventKind, Flags, decimal_to_e8
 
 BASE_URL = "https://data.binance.vision/data"
 PERP, SPOT = 0, 1
@@ -199,10 +199,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--cache", default="data/binance-cache")
     ap.add_argument("--perp-latency-ms", type=float, default=2.0)
     ap.add_argument("--spot-latency-ms", type=float, default=2.0)
+    ap.add_argument("--perp-tick", default="0.10", help="USD-M PRICE_FILTER tickSize (BTCUSDT: 0.10)")
+    ap.add_argument("--spot-tick", default="0.01", help="spot PRICE_FILTER tickSize (BTCUSDT: 0.01)")
     ap.add_argument("--allow-outside-window", action="store_true")
     args = ap.parse_args(argv)
     spec = ArchiveSpec(symbol=args.symbol.upper(), perp_latency_ns=int(args.perp_latency_ms * 1e6),
-                       spot_latency_ns=int(args.spot_latency_ms * 1e6))
+                       spot_latency_ns=int(args.spot_latency_ms * 1e6), perp_tick_e8=decimal_to_e8(args.perp_tick),
+                       spot_tick_e8=decimal_to_e8(args.spot_tick))
     meta = build_dataset(args.day, Path(args.out), Path(args.cache), spec,
                          allow_outside_window=args.allow_outside_window)
     print(json.dumps({k: meta[k] for k in ("records", "days", "spot_book")}))

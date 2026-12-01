@@ -125,6 +125,9 @@ const char* set_config_value(EngineConfig<Shape>& c, std::string_view key,
   if (key == "mu_max") {
     return scalar(m.mu_max);
   }
+  if (key == "online_estimation") {
+    return boolean(m.online_estimation);
+  }
   if (key == "v_ref_from_prior") {
     return boolean(m.v_ref_from_prior);
   }

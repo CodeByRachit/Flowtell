@@ -15,9 +15,9 @@
 #include <new>
 #include <vector>
 
-#include "hawkes_sim.hpp"
 #include "flowtell/engine/engine.hpp"
 #include "flowtell/engine/split_engine.hpp"
+#include "hawkes_sim.hpp"
 #include "report.hpp"
 #include "test_config.hpp"
 

@@ -2,8 +2,8 @@
 
 #include <cmath>
 
-#include "hawkes_sim.hpp"
 #include "flowtell/core/linalg.hpp"
+#include "hawkes_sim.hpp"
 
 namespace {
 

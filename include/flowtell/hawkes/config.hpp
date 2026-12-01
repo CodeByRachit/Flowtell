@@ -30,9 +30,9 @@ struct ModelConfig {
   // Time-rescaling CUSUM (Section 5.5).
   bool cusum_enabled = true;
   double cusum_rho = 1.5;
-  // Interim conservative default (spec 0.2.1): 14 gave 32 false alarms per hour at D = 4; 30 gave
-  // none in 30 minutes but rarely fires on moderate shifts. Calibrated by a sweep in Phase 5.
-  double cusum_threshold = 30.0;
+  // Calibrated by the Phase 5 sweep (spec 0.2.2): 20 detects the A1 -> A2 shift in every tested
+  // seed at about 24 false alarms per hour; 30 gave 5 per hour but mostly missed the shift.
+  double cusum_threshold = 20.0;
 
   // Ridge prior (Section 5.4): per-coordinate strength omega_p and prior mean Theta_0 (D x P).
   core::FixedVector<P> omega{};
@@ -50,6 +50,9 @@ struct ModelConfig {
   double mu_max = 1e6;
   // If true, v_ref is the Perron vector of Theta_0's branching matrix; otherwise the ones vector.
   bool v_ref_from_prior = true;
+  // If false the parameters stay at the served prior (static model): the kernel states and the
+  // signals still update every event, but no estimator or serving work is done (Phase 5 baselines).
+  bool online_estimation = true;
 
   // Numerics (Sections 4.6, 5.4, 7.1).
   double x_cut = 50.0;

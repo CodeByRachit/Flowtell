@@ -6,6 +6,38 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-01
+
+Phase 5: an event-driven market-making simulator and the five-strategy comparative backtest.
+
+### Highlights
+
+- **Realistic execution.** Order and cancel latency (cancel races are real), FIFO queue position from top-of-book data, post-only rejection, fees and inventory limits.
+- **Five strategies compared on equal terms.** Naive AS, VPIN-adjusted AS, static single-venue Hawkes, static cross-venue Hawkes and the online method, with every parameter calibrated on a training window that precedes the evaluation window.
+- **Honest results.** Cross-venue information removes most short-horizon adverse selection on synthetic stale-quote markets, but online adaptation did not beat a static cross-venue fit there. On one real day (LTCUSDT) the VPIN baseline lost the least and the online strategy came second; every strategy lost money.
+- **CUSUM threshold calibrated.** The default is now 20 (from 30): it detects every tested regime shift, at about 24 false alarms per hour; 30 missed most of them.
+- **Renamed to Flowtell.**
+
+### Added
+
+- `include/flowtell/sim/`: the simulator (`simulator.hpp`) and quoters (`quoters.hpp`: naive AS, VPIN-AS, an engine adapter).
+- `flowtell.backtest` and `flowtell-backtest`: training-window calibration, strategy specifications and metrics.
+  - **Calibrated quantities:** variance rate, fill-depth decay, cross-impact regression, VPIN bucket and threshold, offline Hawkes fit, and the kill-switch threshold.
+  - **Metrics:** P&L, flattened P&L, Sharpe, drawdown, P&L per volume, markouts at 50 ms, 200 ms, 1 s and 5 s, fill rate, inventory variance and cancel-to-fill ratio.
+- Static model mode: `online_estimation = false` keeps the parameters at the served prior while the signals keep updating.
+- A fair-value price model for synthetic data (`fair_value=True`): a perp move leaves spot quotes stale until spot trades.
+- `research/phase5/`: the CUSUM threshold sweep and the backtest study. Results are in `bench/results/` and `docs/backtest.md`.
+- `flowtell-archive --perp-tick/--spot-tick` options for symbols other than BTCUSDT.
+- Tests: 10 C++ simulator and quoter tests, a test of the default CUSUM threshold against the previous 30, and 6 Python backtest tests (metric definitions, impact recovery, no look-ahead, determinism, strategy specifications).
+
+### Changed
+
+- **The project is renamed from PulseLOB to Flowtell.**
+  - The Python package is `flowtell`, the C++ namespace and include path are `flowtell`, and the command-line tools are `flowtell-*`.
+  - Event files use the extension `.ftev` and magic `FTEV`. Files written by earlier versions (`PLEV`) still open.
+- The default CUSUM threshold is now 20, chosen by the Phase 5 sweep; math_spec is spec version 0.2.2.
+- The README is shorter and leads with measured results.
+
 ## [0.4.0] - 2026-11-20
 
 Phase 4: Python bindings, synthetic data with ground truth, and Binance data infrastructure.
@@ -124,7 +156,8 @@ Phase 1: mathematical research and formulation.
 - `research/phase1/validate_math_spec.py`, numerical verification of the spec's claims plus the estimator-comparison experiments.
 - CI: markdown lint, offline link check, version consistency, and math validation. A tag-driven release workflow.
 
-[Unreleased]: https://github.com/CodeByRachit/Flowtell/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/CodeByRachit/Flowtell/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/CodeByRachit/Flowtell/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/CodeByRachit/Flowtell/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/CodeByRachit/Flowtell/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/CodeByRachit/Flowtell/compare/v0.1.0...v0.2.0
