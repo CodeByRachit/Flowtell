@@ -26,12 +26,14 @@ compile_commands.json
 # Node (lint tooling)
 node_modules/
 
-# Data dumps and local results
-data/raw/
+# Market data (recordings and archives are large; reproduce them with flowtell-record / flowtell-archive)
+/data/
+*.ftev
+*.ftev.json
+*.truth.npz
 *.parquet
 *.csv.gz
 validation_full.txt
 
 # Local Claude Code settings
 .claude/settings.local.json
-/data/

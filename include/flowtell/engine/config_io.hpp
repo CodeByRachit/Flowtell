@@ -216,6 +216,9 @@ const char* set_config_value(EngineConfig<Shape>& c, std::string_view key,
   if (key == "q_max") {
     return scalar(k.q_max);
   }
+  if (key == "order_size") {
+    return scalar(k.order_size);
+  }
   if (key == "jump_benign") {
     return array(k.jump_benign, D);
   }

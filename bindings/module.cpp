@@ -751,6 +751,17 @@ pl::sim::AsParams as_params(const py::dict& a) {
   return p;
 }
 
+pl::sim::FairValueParams fv_params(const py::dict& f) {
+  pl::sim::FairValueParams p{};
+  p.lead_instrument = get<std::uint16_t>(f, "lead_instrument", p.lead_instrument);
+  p.half_life_s = get<double>(f, "half_life_s", p.half_life_s);
+  p.weight = get<double>(f, "weight", p.weight);
+  if (!(p.half_life_s > 0 && p.weight >= 0 && p.weight <= 1)) {
+    throw std::invalid_argument("invalid fair-value parameters");
+  }
+  return p;
+}
+
 py::dict simulate(const py::array& events, const py::dict& strategy, const py::dict& simcfg) {
   std::size_t n = 0;
   const MarketEvent* ev = as_events(events, n);
@@ -791,25 +802,40 @@ py::dict simulate(const py::array& events, const py::dict& strategy, const py::d
     pl::sim::VpinAs q(as_params(py::cast<py::dict>(strategy["as"])), vp);
     return run_sim(ev, n, q, sc);
   }
+  if (type == "fv_as") {
+    const auto ap = as_params(py::cast<py::dict>(strategy["as"]));
+    pl::sim::FairValueAs q(ap, fv_params(py::cast<py::dict>(strategy["fair_value"])));
+    return run_sim(ev, n, q, sc);
+  }
   if (type == "engine") {
     const auto cfg = config_from_dict<DefaultShape>(py::cast<py::dict>(strategy["config"]));
     const std::string est = get<std::string>(strategy, "estimator", "cholesky");
+    const bool fv = strategy.contains("fair_value");
+    const auto run_engine = [&](auto& e) {
+      using E = std::remove_reference_t<decltype(e)>;
+      if (fv) {
+        const auto tick = cfg.channels.instruments[cfg.quote_instrument].tick_e8;
+        pl::sim::EngineQuoter<E> q(e, fv_params(py::cast<py::dict>(strategy["fair_value"])),
+                                   sc.quote_instrument, tick);
+        return run_sim(ev, n, q, sc);
+      }
+      pl::sim::EngineQuoter<E> q(e);
+      return run_sim(ev, n, q, sc);
+    };
     if (est == "cholesky") {
       auto e =
           std::make_unique<pl::engine::Engine<DefaultShape, pl::hawkes::CholeskyEstimator<DefaultShape>>>(
               cfg);
-      pl::sim::EngineQuoter<std::remove_reference_t<decltype(*e)>> q(*e);
-      return run_sim(ev, n, q, sc);
+      return run_engine(*e);
     }
     if (est == "potter") {
       auto e =
           std::make_unique<pl::engine::Engine<DefaultShape, pl::hawkes::PotterEstimator<DefaultShape>>>(cfg);
-      pl::sim::EngineQuoter<std::remove_reference_t<decltype(*e)>> q(*e);
-      return run_sim(ev, n, q, sc);
+      return run_engine(*e);
     }
     throw std::invalid_argument("estimator must be 'cholesky' or 'potter'");
   }
-  throw std::invalid_argument("strategy type must be 'naive_as', 'vpin_as' or 'engine'");
+  throw std::invalid_argument("strategy type must be 'naive_as', 'vpin_as', 'fv_as' or 'engine'");
 }
 
 }  // namespace

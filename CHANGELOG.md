@@ -6,6 +6,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- `flowtell-live`: a live dashboard in the browser ([docs/live.md](docs/live.md)).
+  - **Sources:** the Binance perpetual and spot feed for any symbol, or a real-time replay of the synthetic scenarios (no network needed).
+  - **What it shows:** prices, the engine's quotes, toxicity, intensities, the branching matrix, criticality and the kill switch.
+  - **Calibration and paper trading:** the control parameters are calibrated on the first minutes with the backtest's rules, and a simplified paper-trading account follows the quotes.
+- `pip install ".[live]"` extra; 9 Python tests for the session, the sources and the server.
+- **Risk controls** (switch in the dashboard).
+  - **Standard:** symmetric impacts.
+  - **Strong:** stronger inventory control.
+  - Measured in `research/live/control_study.py`: lower drawdown and inventory risk, with no demonstrated profit.
+- `order_size` control parameter: the control law per order instead of per asset unit (default 1, the previous behaviour), with a C++ test.
+- Experimental fair-value strategies `fv_as` and `online_fv` in the simulator (`research/live/fair_value_study.py`). On real BTCUSDT data they gave no robust improvement.
+
+### Changed
+
+- `.gitignore` covers recorded `.ftev` files anywhere in the tree.
+
 ## [0.5.0] - 2026-12-01
 
 Phase 5: an event-driven market-making simulator and the five-strategy comparative backtest.

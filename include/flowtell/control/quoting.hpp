@@ -14,12 +14,16 @@ namespace flowtell::control {
 // are in quote currency; gamma and k in 1/currency; inventory in units of the quoted asset.
 template <std::size_t D>
 struct ControlConfig {
-  double gamma = 0.1;                     // CARA risk aversion
-  double k = 1.5;                         // fill-probability decay e^{-k delta}
-  double horizon_inv_s = 1.0;             // T_h, inventory-risk horizon
-  double sigma_w2 = 0.0;                  // diffusive variance rate sigma_W^2 (currency^2 / s)
-  double delta_max = 1.0;                 // largest useful quoting distance
-  double q_max = 10.0;                    // inventory limit
+  double gamma = 0.1;          // CARA risk aversion
+  double k = 1.5;              // fill-probability decay e^{-k delta}
+  double horizon_inv_s = 1.0;  // T_h, inventory-risk horizon
+  double sigma_w2 = 0.0;       // diffusive variance rate sigma_W^2 (currency^2 / s)
+  double delta_max = 1.0;      // largest useful quoting distance
+  double q_max = 10.0;         // inventory limit
+  // Size of one order in asset units. Theorem 19 is derived for fills of one unit; with order size n
+  // the per-fill terms scale with n: the inventory enters as q / n orders and gamma as gamma * n
+  // (math_spec Section 8.2, order size). The default 1 is the unit-size law.
+  double order_size = 1.0;
   std::array<double, D> jump_benign{};    // J^b_i
   std::array<double, D> jump_informed{};  // J^I_i
   std::size_t buy_channel = 0;            // V+: aggressive buys on the quoting venue (hit our ask)
@@ -33,8 +37,9 @@ struct ControlConfig {
 template <std::size_t D>
 const char* validate(const ControlConfig<D>& c, double horizon_s) noexcept {
   auto pos = [](double x) { return std::isfinite(x) && x > 0.0; };
-  if (!pos(c.gamma) || !pos(c.k) || !pos(c.horizon_inv_s) || !pos(c.delta_max) || !pos(c.q_max)) {
-    return "gamma, k, T_h, delta_max and q_max must be positive";
+  if (!pos(c.gamma) || !pos(c.k) || !pos(c.horizon_inv_s) || !pos(c.delta_max) || !pos(c.q_max) ||
+      !pos(c.order_size)) {
+    return "gamma, k, T_h, delta_max, q_max and order_size must be positive";
   }
   if (!(std::isfinite(c.sigma_w2) && c.sigma_w2 >= 0.0)) {
     return "sigma_W^2 must be non-negative";
@@ -79,7 +84,10 @@ class QuoteLaw {
     cfg_ = c;
     dir_ = f.direction;
     inv_h_ = 1.0 / f.horizon_s;
-    spread_ = std::log1p(c.gamma / c.k) / c.gamma;
+    // Per asset unit, an order of size n has risk aversion gamma * n (prices of one order are n
+    // times the unit price, and the fill decay k / n).
+    gamma_n_ = c.gamma * c.order_size;
+    spread_ = std::log1p(gamma_n_ / c.k) / gamma_n_;
   }
 
   void compute(const hawkes::Forecast<D>& fc, double inventory, QuoteTerms& out) const noexcept {
@@ -96,13 +104,14 @@ class QuoteLaw {
       var_jump += fc.m0[i] * ej2;
     }
     const double sigma2 = cfg_.sigma_w2 + inv_h_ * var_jump;
-    const double risk = 0.5 * cfg_.gamma * sigma2 * cfg_.horizon_inv_s;
+    const double risk = 0.5 * gamma_n_ * sigma2 * cfg_.horizon_inv_s;
+    const double q = inventory / cfg_.order_size;  // inventory in orders
     const std::size_t a = cfg_.buy_channel;
     const std::size_t b = cfg_.sell_channel;
     const double eps_a = cfg_.jump_benign[a] + fc.tau_buy * cfg_.jump_informed[a];
     const double eps_b = cfg_.jump_benign[b] + fc.tau_sell * cfg_.jump_informed[b];
-    const double base_a = shift - risk * (2.0 * inventory - 1.0);   // -(theta_{q-1} - theta_q)
-    const double base_b = -shift + risk * (2.0 * inventory + 1.0);  // -(theta_{q+1} - theta_q)
+    const double base_a = shift - risk * (2.0 * q - 1.0);   // -(theta_{q-1} - theta_q)
+    const double base_b = -shift + risk * (2.0 * q + 1.0);  // -(theta_{q+1} - theta_q)
     out.reservation_shift = shift;
     out.sigma2 = sigma2;
     out.adverse_ask = eps_a;
@@ -130,6 +139,7 @@ class QuoteLaw {
   ControlConfig<D> cfg_{};
   std::array<int, D> dir_{};
   double inv_h_ = 20.0;
+  double gamma_n_ = 0.1;
   double spread_ = 0.0;
 };
 

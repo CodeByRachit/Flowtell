@@ -33,6 +33,10 @@ from .engine import Engine
 from .schema import MARKET_EVENT_DTYPE, EventKind, Side
 
 STRATEGIES = ("naive_as", "vpin_as", "static_single", "static_cross", "online")
+# Lead-lag fair-value strategies (docs/live.md, "Fair-value quoting"): quotes centred on the leading
+# venue's mid plus a 60 s average basis instead of the quote venue's own mid.
+FAIR_VALUE_STRATEGIES = ("fv_as", "online_fv")
+FAIR_VALUE_HALF_LIFE_S = 60.0
 MARKOUT_HORIZONS_S = (0.05, 0.2, 1.0, 5.0)
 
 
@@ -129,8 +133,28 @@ def _vpin_series(events: np.ndarray, inst: int, bucket: float, n: int) -> np.nda
     return np.asarray(out)
 
 
+@dataclass
+class ControlOptions:
+    """Optional corrections to the engine strategies' control parameters (docs/live.md, "Risk controls").
+    The defaults reproduce the Phase 5 configuration.
+
+    symmetric_impact: one impact per venue (buys and sells pooled) instead of one per channel. Per-channel
+        estimates on a trending window absorb the trend as a buy/sell asymmetry, which makes the
+        strategy quote one side and pull the other.
+    order_units: apply the control law per order (order_size = the simulated order size) instead of per
+        asset unit.
+    skew_sigmas: if set, gamma is chosen so that at the inventory limit the reservation price is
+        shifted by this many standard deviations of the price move over T_h:
+        gamma = skew_sigmas / (q_max * sigma * sqrt(T_h)).
+    """
+
+    symmetric_impact: bool = False
+    order_units: bool = False
+    skew_sigmas: float | None = None
+
+
 def calibrate(train: np.ndarray, base: EngineConfig, sim: SimSettings, *, window_s: float = 1.0,
-              vpin_buckets: int = 50, defense_quantile: float = 0.99) -> Calibration:
+              vpin_buckets: int = 50, defense_quantile: float = 0.99, symmetric_impact: bool = False) -> Calibration:
     """Estimate every strategy parameter from the training window only."""
     inst = sim.quote_instrument
     tick_e8 = dict((i, t) for i, _v, t in base.instruments)[inst]
@@ -150,11 +174,22 @@ def calibrate(train: np.ndarray, base: EngineConfig, sim: SimSettings, *, window
     w_idx = np.searchsorted(grid, te, side="right") - 1
     ok = (ch >= 0) & (w_idx >= 0) & (w_idx < dm.size)
     np.add.at(X, (w_idx[ok], ch[ok]), np.asarray(base.direction, float)[ch[ok]])
+    if symmetric_impact:
+        # One coefficient per venue on the signed net flow (buys - sells), shared by its two channels.
+        venue_of = {inst: v for inst, v, _t in base.instruments}
+        ch_venue = np.array([venue_of[next(i for i, _s, c in base.channel_map if c == ch_)] for ch_ in range(D)])
+        venues = sorted(set(ch_venue.tolist()))
+        Xv = np.stack([X[:, ch_venue == v].sum(axis=1) for v in venues], axis=1)
     # NumPy on Apple Accelerate can raise spurious floating-point warnings in matmul (finite results);
     # silence them here and check finiteness explicitly instead.
     with np.errstate(all="ignore"):
-        beta, *_ = np.linalg.lstsq(X, dm, rcond=None)
-        resid = dm - X @ beta
+        if symmetric_impact:
+            bv, *_ = np.linalg.lstsq(Xv, dm, rcond=None)
+            beta = np.array([bv[venues.index(v)] for v in ch_venue])
+            resid = dm - Xv @ bv
+        else:
+            beta, *_ = np.linalg.lstsq(X, dm, rcond=None)
+            resid = dm - X @ beta
     if not (np.isfinite(beta).all() and np.isfinite(resid).all()):
         raise FloatingPointError("impact regression produced non-finite values")
     jb = np.clip(beta, 0.0, None)
@@ -193,7 +228,8 @@ def _as_params(base: EngineConfig, cal: Calibration, sim: SimSettings) -> dict:
 
 
 def _engine_config(base: EngineConfig, cal: Calibration, sim: SimSettings, *, online: bool,
-                   cross_venue: bool) -> EngineConfig:
+                   cross_venue: bool, control: ControlOptions | None = None) -> EngineConfig:
+    control = control or ControlOptions()
     jb = cal.jump_benign.copy()
     theta = cal.theta_fit.copy()
     if not cross_venue:
@@ -210,7 +246,12 @@ def _engine_config(base: EngineConfig, cal: Calibration, sim: SimSettings, *, on
     buy = next(c for inst, s, c in base.channel_map if inst == sim.quote_instrument and s == Side.BUY)
     sell = next(c for inst, s, c in base.channel_map if inst == sim.quote_instrument and s == Side.SELL)
     jb_floor = np.maximum(jb, 1e-9)
-    return base.replace(
+    extra: dict = {}
+    if control.order_units:
+        extra["order_size"] = sim.quote_size
+    if control.skew_sigmas is not None:
+        extra["gamma"] = control.skew_sigmas / (sim.q_max * math.sqrt(cal.sigma2 * base.horizon_inv_s))
+    return base.replace(**extra,
         theta0=theta, omega=None, online_estimation=online, k=cal.k, sigma_w2=cal.sigma_w2, q_max=sim.q_max,
         jump_benign=tuple(jb), jump_informed=tuple(base_ratio(base) * jb_floor),
         impact=tuple(jb_floor if cross_venue else np.where(jb > 0, jb, 0.0)), quote_instrument=sim.quote_instrument,
@@ -222,20 +263,28 @@ def base_ratio(base: EngineConfig) -> float:
     return float(base.jump_informed[0] / base.jump_benign[0]) if base.jump_benign[0] > 0 else 3.0
 
 
-def strategy_spec(name: str, base: EngineConfig, cal: Calibration, sim: SimSettings) -> dict:
+def strategy_spec(name: str, base: EngineConfig, cal: Calibration, sim: SimSettings,
+                  control: ControlOptions | None = None) -> dict:
     if name == "naive_as":
         return {"type": "naive_as", "as": _as_params(base, cal, sim)}
+    lead = next(i for i, _v, _t in base.instruments if i != sim.quote_instrument)
+    fair = {"lead_instrument": lead, "half_life_s": FAIR_VALUE_HALF_LIFE_S, "weight": 1.0}
+    if name == "fv_as":
+        return {"type": "fv_as", "as": _as_params(base, cal, sim), "fair_value": fair}
+    if name == "online_fv":
+        cfg = _engine_config(base, cal, sim, online=True, cross_venue=True, control=control)
+        return {"type": "engine", "config": cfg.to_entries(), "estimator": "cholesky", "fair_value": fair}
     if name == "vpin_as":
         return {"type": "vpin_as", "as": _as_params(base, cal, sim),
                 "vpin": {"bucket_volume": cal.vpin_bucket, "buckets": 50, "widen": 2.0, "pull_threshold": cal.vpin_pull}}
     if name == "static_single":
-        cfg = _engine_config(base, cal, sim, online=False, cross_venue=False)
+        cfg = _engine_config(base, cal, sim, online=False, cross_venue=False, control=control)
     elif name == "static_cross":
-        cfg = _engine_config(base, cal, sim, online=False, cross_venue=True)
+        cfg = _engine_config(base, cal, sim, online=False, cross_venue=True, control=control)
     elif name == "online":
-        cfg = _engine_config(base, cal, sim, online=True, cross_venue=True)
+        cfg = _engine_config(base, cal, sim, online=True, cross_venue=True, control=control)
     else:
-        raise ValueError(f"unknown strategy {name!r}; expected one of {STRATEGIES}")
+        raise ValueError(f"unknown strategy {name!r}; expected one of {STRATEGIES + FAIR_VALUE_STRATEGIES}")
     return {"type": "engine", "config": cfg.to_entries(), "estimator": "cholesky"}
 
 
@@ -291,15 +340,17 @@ def metrics(res: dict, events: np.ndarray, sim: SimSettings) -> dict:
 
 
 def run_strategies(events: np.ndarray, base: EngineConfig | None = None, sim: SimSettings | None = None,
-                   strategies: tuple[str, ...] = STRATEGIES, train_fraction: float = 0.3) -> tuple[Calibration, list[Result]]:
+                   strategies: tuple[str, ...] = STRATEGIES, train_fraction: float = 0.3,
+                   control: ControlOptions | None = None) -> tuple[Calibration, list[Result]]:
     """Calibrate on the training window, then run every strategy on the evaluation window."""
     base = base or EngineConfig.default()
     sim = sim or SimSettings()
+    control = control or ControlOptions()
     train, test = split(events, train_fraction)
-    cal = calibrate(train, base, sim)
+    cal = calibrate(train, base, sim, symmetric_impact=control.symmetric_impact)
     results = []
     for name in strategies:
-        spec = strategy_spec(name, base, cal, sim)
+        spec = strategy_spec(name, base, cal, sim, control)
         res = simulate(test, spec, sim)
         results.append(Result(name, res["fills"], res["samples"], res["stats"], metrics(res, test, sim)))
     return cal, results

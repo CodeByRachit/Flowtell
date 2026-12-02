@@ -1,0 +1,534 @@
+{
+  "variants": {
+    "V0": {
+      "symmetric_impact": false,
+      "order_units": false,
+      "skew_sigmas": null
+    },
+    "V1": {
+      "symmetric_impact": true,
+      "order_units": false,
+      "skew_sigmas": null
+    },
+    "V2": {
+      "symmetric_impact": true,
+      "order_units": true,
+      "skew_sigmas": null
+    },
+    "V3": {
+      "symmetric_impact": true,
+      "order_units": true,
+      "skew_sigmas": 0.5
+    },
+    "V4": {
+      "symmetric_impact": true,
+      "order_units": true,
+      "skew_sigmas": 1.0
+    },
+    "V5": {
+      "symmetric_impact": true,
+      "order_units": true,
+      "skew_sigmas": 2.0
+    }
+  },
+  "selection": "max total flattened P&L, online, dev",
+  "dev_score": {
+    "V0": 2.201661312470506,
+    "V1": 0.9385644632413047,
+    "V2": 1.4158928485824407,
+    "V3": 0.8167188197741018,
+    "V4": -0.38303366891047386,
+    "V5": -0.8399075523709488
+  },
+  "chosen": "V0",
+  "dev": [
+    {
+      "file": "/private/tmp/claude-501/-Users-rachityadav-Desktop-PulseLOB/5f52fc79-2cc4-4345-8550-55e064fe84ff/scratchpad/btcusdt-snap.ftev",
+      "symbol": "BTCUSDT",
+      "quote": "spot",
+      "events": 603973,
+      "hours": 0.168,
+      "order_size": 0.008223307534350605,
+      "variants": {
+        "V0": {
+          "naive_as": {
+            "pnl": -5.415280373146743,
+            "pnl_flattened": -7.414453142969333,
+            "max_drawdown": 6.760539420895839,
+            "pnl_per_volume_bps": -1.913021813231966,
+            "markout_1000ms_bps": -0.375476771756589,
+            "fills": 92,
+            "volume": 0.46543870999999976,
+            "inventory_var": 0.00048546614997988056
+          },
+          "vpin_as": {
+            "pnl": -5.415280373146743,
+            "pnl_flattened": -7.414453142969333,
+            "max_drawdown": 6.760539420895839,
+            "pnl_per_volume_bps": -1.913021813231966,
+            "markout_1000ms_bps": -0.375476771756589,
+            "fills": 92,
+            "volume": 0.46543870999999976,
+            "inventory_var": 0.00048546614997988056
+          },
+          "static_cross": {
+            "pnl": -3.355141148450457,
+            "pnl_flattened": -5.319955589049336,
+            "max_drawdown": 4.437414949850336,
+            "pnl_per_volume_bps": -2.5950485276996886,
+            "markout_1000ms_bps": -0.009890749481634122,
+            "fills": 34,
+            "volume": 0.21259275000000008,
+            "inventory_var": 0.00033646954643264343
+          },
+          "online": {
+            "pnl": 3.601082262798627,
+            "pnl_flattened": 2.201661312470506,
+            "max_drawdown": 2.172583555800884,
+            "pnl_per_volume_bps": 2.3177745618870955,
+            "markout_1000ms_bps": -0.3933017867344405,
+            "fills": 61,
+            "volume": 0.25546258000000016,
+            "inventory_var": 0.0007054712515371786
+          }
+        },
+        "V1": {
+          "static_cross": {
+            "pnl": -1.047862433599903,
+            "pnl_flattened": -1.8451007276616047,
+            "max_drawdown": 1.3555786937998966,
+            "pnl_per_volume_bps": -0.8701744183291389,
+            "markout_1000ms_bps": -0.21226140302732446,
+            "fills": 31,
+            "volume": 0.19799944000000005,
+            "inventory_var": 0.00014160128819284634
+          },
+          "online": {
+            "pnl": 1.237701467249849,
+            "pnl_flattened": 0.8476715952413307,
+            "max_drawdown": 0.8470466013498026,
+            "pnl_per_volume_bps": 0.6870897162144147,
+            "markout_1000ms_bps": -0.39872769009799613,
+            "fills": 69,
+            "volume": 0.2961758500000001,
+            "inventory_var": 0.00019886892984162654
+          }
+        },
+        "V2": {
+          "static_cross": {
+            "pnl": -0.2469942726993395,
+            "pnl_flattened": -0.6443978669302196,
+            "max_drawdown": 0.44435604884978375,
+            "pnl_per_volume_bps": -0.20510935062373103,
+            "markout_1000ms_bps": -0.20577245765477153,
+            "fills": 31,
+            "volume": 0.19799944000000005,
+            "inventory_var": 0.00011087614054211867
+          },
+          "online": {
+            "pnl": 1.9117867975996887,
+            "pnl_flattened": 1.3249999805824666,
+            "max_drawdown": 1.2365343620999738,
+            "pnl_per_volume_bps": 1.0322069061107952,
+            "markout_1000ms_bps": -0.3283541943582621,
+            "fills": 73,
+            "volume": 0.30452916000000013,
+            "inventory_var": 0.0002305044981910252
+          }
+        },
+        "V3": {
+          "static_cross": {
+            "pnl": 0.2837792712498981,
+            "pnl_flattened": 0.08629302693454269,
+            "max_drawdown": 0.498250352899845,
+            "pnl_per_volume_bps": 0.22625777790628926,
+            "markout_1000ms_bps": -0.22028131803368006,
+            "fills": 32,
+            "volume": 0.20622275000000007,
+            "inventory_var": 0.00011787294178886455
+          },
+          "online": {
+            "pnl": 0.8032155794494997,
+            "pnl_flattened": 0.7258259517741278,
+            "max_drawdown": 1.0899004357502236,
+            "pnl_per_volume_bps": 0.450125159587943,
+            "markout_1000ms_bps": -0.2973728197062987,
+            "fills": 62,
+            "volume": 0.29339585000000007,
+            "inventory_var": 0.0002240520293580985
+          }
+        },
+        "V4": {
+          "static_cross": {
+            "pnl": -0.19954577399994378,
+            "pnl_flattened": -0.59694936823071,
+            "max_drawdown": 0.5401963907499407,
+            "pnl_per_volume_bps": -0.1657047793107521,
+            "markout_1000ms_bps": -0.1681032272083094,
+            "fills": 31,
+            "volume": 0.19799944000000005,
+            "inventory_var": 7.290602135341529e-05
+          },
+          "online": {
+            "pnl": -0.08065582219967382,
+            "pnl_flattened": -0.47392653691044784,
+            "max_drawdown": 0.9652491474499811,
+            "pnl_per_volume_bps": -0.042329736877859556,
+            "markout_1000ms_bps": -0.3223447729393084,
+            "fills": 55,
+            "volume": 0.3132957800000001,
+            "inventory_var": 0.00020511908174921522
+          }
+        },
+        "V5": {
+          "static_cross": {
+            "pnl": 0.378461814650052,
+            "pnl_flattened": 0.17441158521464906,
+            "max_drawdown": 0.40409345340020764,
+            "pnl_per_volume_bps": 0.32835626122102035,
+            "markout_1000ms_bps": -0.14500834945383176,
+            "fills": 33,
+            "volume": 0.18950613000000005,
+            "inventory_var": 7.888577287276645e-05
+          },
+          "online": {
+            "pnl": -0.6576263223001888,
+            "pnl_flattened": -0.9308004203709228,
+            "max_drawdown": 1.395444714549967,
+            "pnl_per_volume_bps": -0.37894325001111384,
+            "markout_1000ms_bps": -0.4161843506304029,
+            "fills": 61,
+            "volume": 0.2853425400000001,
+            "inventory_var": 0.00016847617798544423
+          }
+        }
+      }
+    },
+    {
+      "file": "/private/tmp/claude-501/-Users-rachityadav-Desktop-PulseLOB/5f52fc79-2cc4-4345-8550-55e064fe84ff/scratchpad/solusdt-snap.ftev",
+      "symbol": "SOLUSDT",
+      "quote": "spot",
+      "events": 86162,
+      "hours": 0.171,
+      "order_size": 6.77185616577504,
+      "variants": {
+        "V0": {
+          "naive_as": {
+            "pnl": 0.00712500000000027,
+            "pnl_flattened": 0.004535100000000256,
+            "max_drawdown": 0.0045000000000001705,
+            "pnl_per_volume_bps": 12.85173160173209,
+            "markout_1000ms_bps": -0.6764069264063113,
+            "fills": 1,
+            "volume": 0.075,
+            "inventory_var": 0.0013239893185505677
+          },
+          "vpin_as": {
+            "pnl": 0.0,
+            "pnl_flattened": 0.0,
+            "max_drawdown": 0.0,
+            "pnl_per_volume_bps": NaN,
+            "markout_1000ms_bps": NaN,
+            "fills": 0,
+            "volume": 0.0,
+            "inventory_var": 0.0
+          },
+          "static_cross": {
+            "pnl": 0.1602100000000064,
+            "pnl_flattened": 0.09542796800001335,
+            "max_drawdown": 0.11256000000000199,
+            "pnl_per_volume_bps": 11.554502076399514,
+            "markout_1000ms_bps": -0.676494785300279,
+            "fills": 3,
+            "volume": 1.8760000000000001,
+            "inventory_var": 0.8442085090373175
+          },
+          "online": {
+            "pnl": 0.0,
+            "pnl_flattened": 0.0,
+            "max_drawdown": 0.0,
+            "pnl_per_volume_bps": NaN,
+            "markout_1000ms_bps": NaN,
+            "fills": 0,
+            "volume": 0.0,
+            "inventory_var": 0.0
+          }
+        },
+        "V1": {
+          "static_cross": {
+            "pnl": 0.00712500000000027,
+            "pnl_flattened": 0.004535100000000256,
+            "max_drawdown": 0.0045000000000001705,
+            "pnl_per_volume_bps": 12.85173160173209,
+            "markout_1000ms_bps": -0.6764069264063113,
+            "fills": 1,
+            "volume": 0.075,
+            "inventory_var": 0.0013239893185505677
+          },
+          "online": {
+            "pnl": 0.15308500000000436,
+            "pnl_flattened": 0.090892867999974,
+            "max_drawdown": 0.10806000000002314,
+            "pnl_per_volume_bps": 11.500473548911165,
+            "markout_1000ms_bps": -0.6764984440548861,
+            "fills": 2,
+            "volume": 1.8010000000000002,
+            "inventory_var": 0.7981117960843703
+          }
+        },
+        "V2": {
+          "static_cross": {
+            "pnl": 0.00712500000000027,
+            "pnl_flattened": 0.004535100000000256,
+            "max_drawdown": 0.0045000000000001705,
+            "pnl_per_volume_bps": 12.85173160173209,
+            "markout_1000ms_bps": -0.6764069264063113,
+            "fills": 1,
+            "volume": 0.075,
+            "inventory_var": 0.0013239893185505677
+          },
+          "online": {
+            "pnl": 0.15308500000000436,
+            "pnl_flattened": 0.090892867999974,
+            "max_drawdown": 0.10806000000002314,
+            "pnl_per_volume_bps": 11.500473548911165,
+            "markout_1000ms_bps": -0.6764984440548861,
+            "fills": 2,
+            "volume": 1.8010000000000002,
+            "inventory_var": 0.7981117960843703
+          }
+        },
+        "V3": {
+          "static_cross": {
+            "pnl": 0.00712500000000027,
+            "pnl_flattened": 0.004535100000000256,
+            "max_drawdown": 0.0045000000000001705,
+            "pnl_per_volume_bps": 12.85173160173209,
+            "markout_1000ms_bps": -0.6764069264063113,
+            "fills": 1,
+            "volume": 0.075,
+            "inventory_var": 0.0013239893185505677
+          },
+          "online": {
+            "pnl": 0.15308500000000436,
+            "pnl_flattened": 0.090892867999974,
+            "max_drawdown": 0.10806000000002314,
+            "pnl_per_volume_bps": 11.500473548911165,
+            "markout_1000ms_bps": -0.6764984440548861,
+            "fills": 2,
+            "volume": 1.8010000000000002,
+            "inventory_var": 0.7981117960843703
+          }
+        },
+        "V4": {
+          "static_cross": {
+            "pnl": 0.00712500000000027,
+            "pnl_flattened": 0.004535100000000256,
+            "max_drawdown": 0.0045000000000001705,
+            "pnl_per_volume_bps": 12.85173160173209,
+            "markout_1000ms_bps": -0.6764069264063113,
+            "fills": 1,
+            "volume": 0.075,
+            "inventory_var": 0.0013239893185505677
+          },
+          "online": {
+            "pnl": 0.15308500000000436,
+            "pnl_flattened": 0.090892867999974,
+            "max_drawdown": 0.10806000000002314,
+            "pnl_per_volume_bps": 11.500473548911165,
+            "markout_1000ms_bps": -0.6764984440548861,
+            "fills": 2,
+            "volume": 1.8010000000000002,
+            "inventory_var": 0.7981117960843703
+          }
+        },
+        "V5": {
+          "static_cross": {
+            "pnl": 0.00712500000000027,
+            "pnl_flattened": 0.004535100000000256,
+            "max_drawdown": 0.0045000000000001705,
+            "pnl_per_volume_bps": 12.85173160173209,
+            "markout_1000ms_bps": -0.6764069264063113,
+            "fills": 1,
+            "volume": 0.075,
+            "inventory_var": 0.0013239893185505677
+          },
+          "online": {
+            "pnl": 0.15308500000000436,
+            "pnl_flattened": 0.090892867999974,
+            "max_drawdown": 0.10806000000002314,
+            "pnl_per_volume_bps": 11.500473548911165,
+            "markout_1000ms_bps": -0.6764984440548861,
+            "fills": 2,
+            "volume": 1.8010000000000002,
+            "inventory_var": 0.7981117960843703
+          }
+        }
+      }
+    }
+  ],
+  "test": [
+    {
+      "file": "data/ltcusdt-2024-03-01.ftev",
+      "symbol": "LTCUSDT",
+      "quote": "perp",
+      "events": 4338272,
+      "hours": 24.0,
+      "order_size": 5.940711697261332,
+      "variants": {
+        "V0": {
+          "naive_as": {
+            "pnl": -122.43945572006942,
+            "pnl_flattened": -124.52443165997857,
+            "max_drawdown": 235.13066186916785,
+            "pnl_per_volume_bps": -0.849599375925766,
+            "markout_1000ms_bps": -1.06531707164605,
+            "fills": 3130,
+            "volume": 17113.55073274909,
+            "inventory_var": 1168.8500568118955
+          },
+          "vpin_as": {
+            "pnl": -41.20943933874878,
+            "pnl_flattened": -43.52607927211197,
+            "max_drawdown": 124.85524010395147,
+            "pnl_per_volume_bps": -0.9632900933687998,
+            "markout_1000ms_bps": -0.6327592549366093,
+            "fills": 911,
+            "volume": 5077.70298093004,
+            "inventory_var": 1458.1388461738313
+          },
+          "static_cross": {
+            "pnl": -106.67971244884211,
+            "pnl_flattened": -107.68047733239156,
+            "max_drawdown": 143.0384294568412,
+            "pnl_per_volume_bps": -1.2097629736456093,
+            "markout_1000ms_bps": -1.044247559649085,
+            "fills": 1960,
+            "volume": 10471.565232449757,
+            "inventory_var": 605.7352194739346
+          },
+          "online": {
+            "pnl": -21.318655214047794,
+            "pnl_flattened": -23.23064489795701,
+            "max_drawdown": 118.29686031670144,
+            "pnl_per_volume_bps": -0.309349066450863,
+            "markout_1000ms_bps": -0.7887134465008822,
+            "fills": 1567,
+            "volume": 8189.823344830065,
+            "inventory_var": 835.5290505980774
+          }
+        },
+        "V1": {
+          "static_cross": {
+            "pnl": -140.0090154863401,
+            "pnl_flattened": -142.09399142624926,
+            "max_drawdown": 212.21372755533866,
+            "pnl_per_volume_bps": -1.580875705443797,
+            "markout_1000ms_bps": -1.0428439142064263,
+            "fills": 1985,
+            "volume": 10521.260367669744,
+            "inventory_var": 273.65597425249933
+          },
+          "online": {
+            "pnl": -9.616405673348254,
+            "pnl_flattened": -10.595438542351236,
+            "max_drawdown": 96.57181382999897,
+            "pnl_per_volume_bps": -0.1407237573342358,
+            "markout_1000ms_bps": -0.8642831705773296,
+            "fills": 1545,
+            "volume": 8120.029768230064,
+            "inventory_var": 768.1703454041701
+          }
+        },
+        "V2": {
+          "static_cross": {
+            "pnl": -137.49974485934126,
+            "pnl_flattened": -139.58472079925042,
+            "max_drawdown": 209.82327116233955,
+            "pnl_per_volume_bps": -1.5683053011024002,
+            "markout_1000ms_bps": -1.047756065280916,
+            "fills": 1962,
+            "volume": 10415.858980469757,
+            "inventory_var": 274.4661787784568
+          },
+          "online": {
+            "pnl": -19.427586650549983,
+            "pnl_flattened": -20.406619519552965,
+            "max_drawdown": 96.00012824499936,
+            "pnl_per_volume_bps": -0.28433752427141706,
+            "markout_1000ms_bps": -0.8655280368964529,
+            "fills": 1542,
+            "volume": 8119.045768230064,
+            "inventory_var": 797.9888070066277
+          }
+        },
+        "V3": {
+          "static_cross": {
+            "pnl": -87.77374003374723,
+            "pnl_flattened": -88.09598575984336,
+            "max_drawdown": 115.3686807378487,
+            "pnl_per_volume_bps": -0.8969009575701065,
+            "markout_1000ms_bps": -1.1070494760648875,
+            "fills": 2150,
+            "volume": 11628.4310502696,
+            "inventory_var": 119.99671554502196
+          },
+          "online": {
+            "pnl": -42.582501536447865,
+            "pnl_flattened": -42.76517601835176,
+            "max_drawdown": 75.33169246389889,
+            "pnl_per_volume_bps": -0.5711210030610933,
+            "markout_1000ms_bps": -0.9015171251686485,
+            "fills": 1653,
+            "volume": 8859.942478809971,
+            "inventory_var": 164.6026522916928
+          }
+        },
+        "V4": {
+          "static_cross": {
+            "pnl": -83.84272510000409,
+            "pnl_flattened": -84.07742410144253,
+            "max_drawdown": 87.65134926900356,
+            "pnl_per_volume_bps": -0.8951656858034619,
+            "markout_1000ms_bps": -1.0940427872220113,
+            "fills": 2057,
+            "volume": 11130.19167279967,
+            "inventory_var": 52.30783197984142
+          },
+          "online": {
+            "pnl": -58.26255571649517,
+            "pnl_flattened": -58.5570482401356,
+            "max_drawdown": 74.721192109497,
+            "pnl_per_volume_bps": -0.7976216364637552,
+            "markout_1000ms_bps": -0.9161643628534323,
+            "fills": 1606,
+            "volume": 8678.438551299998,
+            "inventory_var": 78.90020184290358
+          }
+        },
+        "V5": {
+          "static_cross": {
+            "pnl": -94.38719718049734,
+            "pnl_flattened": -94.48548887976338,
+            "max_drawdown": 95.86548486949732,
+            "pnl_per_volume_bps": -1.0923782648033589,
+            "markout_1000ms_bps": -1.0579554866542515,
+            "fills": 1888,
+            "volume": 10268.02374649978,
+            "inventory_var": 24.999983231556328
+          },
+          "online": {
+            "pnl": -57.68834649849873,
+            "pnl_flattened": -58.02160104613923,
+            "max_drawdown": 62.15776340549883,
+            "pnl_per_volume_bps": -0.8327143527386122,
+            "markout_1000ms_bps": -0.9257657882626761,
+            "fills": 1521,
+            "volume": 8230.272155700064,
+            "inventory_var": 37.901657235610614
+          }
+        }
+      }
+    }
+  ]
+}
