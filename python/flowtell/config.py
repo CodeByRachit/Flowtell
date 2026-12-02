@@ -120,6 +120,7 @@ class EngineConfig:
     sigma_w2: float = 0.5
     delta_max: float = 2.0
     q_max: float = 10.0
+    order_size: float = 1.0  # asset units per order; the control law's per-fill terms scale with it
     jump_benign: tuple[float, ...] = (0.3, 0.3, 0.2, 0.2)
     jump_informed: tuple[float, ...] = (1.5, 1.5, 1.0, 1.0)
     buy_channel: int = 2

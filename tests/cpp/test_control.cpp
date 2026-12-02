@@ -63,6 +63,46 @@ TEST(QuoteLaw, MatchesTheorem19) {
   }
 }
 
+// Order size n: the law in orders (prices of one order are n times the unit price, k becomes k / n)
+// mapped back to unit prices. The inventory skew per asset unit, q * gamma * sigma^2 * T_h, does not
+// depend on n; the per-fill terms do. n = 1 is the unit law checked above.
+TEST(QuoteLaw, OrderSizeScalesThePerFillTerms) {
+  auto cfg = testkit::default_engine_config();
+  cfg.control.delta_max = 1e9;  // compare unclipped distances
+  testkit::Rng rng(43);
+  for (double n : {1.0, 0.01, 0.37, 5.0}) {
+    auto c = cfg.control;
+    c.order_size = n;
+    control::QuoteLaw<kD> law;
+    law.init(c, cfg.forecast);
+    for (int trial = 0; trial < 500; ++trial) {
+      const auto f = random_forecast(rng);
+      const double inv = n * (20.0 * rng.uniform() - 10.0);  // asset units
+      control::QuoteTerms t{};
+      law.compute(f, inv, t);
+      const double g = c.gamma;
+      const double Th = c.horizon_inv_s;
+      const double s2 = t.sigma2;
+      // In orders: gamma, k / n, prices n * s, variance n^2 sigma^2, inventory inv / n.
+      const double q = inv / n;
+      const double kn = c.k / n;
+      const double spread_n = std::log(1.0 + g / kn) / g;  // currency per order
+      const double risk_n = 0.5 * g * n * n * s2 * Th;     // currency per order
+      const double eps_a = c.jump_benign[2] + f.tau_buy * c.jump_informed[2];
+      const double eps_b = c.jump_benign[3] + f.tau_sell * c.jump_informed[3];
+      const double da = (n * (t.reservation_shift + eps_a) - risk_n * (2.0 * q - 1.0) + spread_n) / n;
+      const double db = (n * (eps_b - t.reservation_shift) + risk_n * (2.0 * q + 1.0) + spread_n) / n;
+      EXPECT_NEAR(t.dist_ask, da, 1e-9 * (1.0 + std::fabs(da))) << "n=" << n;
+      EXPECT_NEAR(t.dist_bid, db, 1e-9 * (1.0 + std::fabs(db))) << "n=" << n;
+      // Skew per asset unit: (dist_bid - dist_ask) / 2 = inv * gamma * sigma^2 * T_h - shift - (eps_a -
+      // eps_b) / 2.
+      const double skew = 0.5 * (t.dist_bid - t.dist_ask);
+      EXPECT_NEAR(skew, inv * g * s2 * Th - t.reservation_shift - 0.5 * (eps_a - eps_b),
+                  1e-9 * (1.0 + std::fabs(skew)));
+    }
+  }
+}
+
 // Section 8.3: pulling the ask (c^a >= delta_max) is exactly tau^+ >= theta^a_on.
 TEST(QuoteLaw, PullThresholdIsTheBreakEvenCondition) {
   const auto cfg = testkit::default_engine_config();

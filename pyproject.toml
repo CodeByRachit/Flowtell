@@ -21,7 +21,8 @@ classifiers = [
 
 [project.optional-dependencies]
 record = ["websockets>=12"]
-test = ["pytest>=7", "websockets>=12"]
+live = ["websockets>=13"]
+test = ["pytest>=7", "websockets>=13"]
 research = ["scipy>=1.10", "mpmath>=1.3"]
 
 [project.scripts]
@@ -29,6 +30,7 @@ flowtell-record = "flowtell.data.recorder:main"
 flowtell-archive = "flowtell.data.binance_archive:main"
 flowtell-synth = "flowtell.synth:main"
 flowtell-backtest = "flowtell.backtest:main"
+flowtell-live = "flowtell.live.server:main"
 
 [project.urls]
 Repository = "https://github.com/CodeByRachit/Flowtell"

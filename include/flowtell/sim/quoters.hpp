@@ -153,23 +153,133 @@ class VpinAs : public NaiveAs {
   double cur_sell_ = 0.0;
 };
 
+// Fair value of the quoting instrument from the leading venue: F = lead mid + basis, where the basis
+// is an exponentially weighted average (time half-life) of quote mid - lead mid. When the lead venue
+// moves, F moves at once, while the quote venue's own mid catches up later; quoting around F instead
+// of the stale quote mid is the standard lead-lag defense. weight in [0, 1] blends: the reference is
+// quote mid + weight * (F - quote mid).
+struct FairValueParams {
+  std::uint16_t lead_instrument = 0;
+  double half_life_s = 60.0;
+  double weight = 1.0;
+};
+
+class FairValue {
+ public:
+  FairValue() = default;
+  FairValue(const FairValueParams& p, std::uint16_t quote_instrument) : p_(p), quote_(quote_instrument) {}
+
+  void on_event(const feed::MarketEvent& e) {
+    if (e.kind != feed::EventKind::BookTop) {
+      return;
+    }
+    const double mid = 0.5 * (static_cast<double>(e.bid_px_e8()) + static_cast<double>(e.ask_px_e8())) / 1e8;
+    if (e.instrument == p_.lead_instrument) {
+      lead_mid_ = mid;
+      have_lead_ = true;
+    } else if (e.instrument == quote_) {
+      quote_mid_ = mid;
+      have_quote_ = true;
+    } else {
+      return;
+    }
+    if (!(have_lead_ && have_quote_)) {
+      return;
+    }
+    const double gap = quote_mid_ - lead_mid_;
+    if (!init_) {
+      basis_ = gap;
+      init_ = true;
+    } else if (e.ts_local_ns > t_last_) {
+      const double dt = static_cast<double>(e.ts_local_ns - t_last_) / 1e9;
+      basis_ += -std::expm1(-0.6931471805599453 * dt / p_.half_life_s) * (gap - basis_);
+    }
+    t_last_ = e.ts_local_ns;
+  }
+
+  bool ready() const { return init_; }
+  // Reference price offset from the quote venue's mid (0 until both venues have quoted).
+  double offset() const { return init_ ? p_.weight * (lead_mid_ + basis_ - quote_mid_) : 0.0; }
+  double basis() const { return basis_; }
+
+ private:
+  FairValueParams p_{};
+  std::uint16_t quote_ = 1;
+  double lead_mid_ = 0.0;
+  double quote_mid_ = 0.0;
+  double basis_ = 0.0;
+  bool have_lead_ = false;
+  bool have_quote_ = false;
+  bool init_ = false;
+  core::TimestampNs t_last_ = 0;
+};
+
+// Avellaneda-Stoikov around the lead-venue fair value instead of the quote venue's mid.
+class FairValueAs : public NaiveAs {
+ public:
+  FairValueAs(const AsParams& p, const FairValueParams& f) : NaiveAs(p), fv_(f, p.quote_instrument) {}
+
+  void on_event(const feed::MarketEvent& e, double inventory, Quote& out) {
+    shaper_.on_book(e, p_.quote_instrument);
+    fv_.on_event(e);
+    const double half = std::fmin(half_spread(1.0), p_.delta_max);
+    const double r = shaper_.mid() + fv_.offset() - inventory * p_.gamma * p_.sigma2 * p_.horizon_s;
+    throttle(e.ts_local_ns, shaper_.shape(r - half, r + half, inventory, p_, true, true), out);
+  }
+
+  const FairValue& fair_value() const { return fv_; }
+
+ private:
+  FairValue fv_;
+};
+
 // Strategies 3-5: the Flowtell engine (static or online parameters, single or cross venue) as a
 // quoter. The engine runs the full per-event algorithm and its own control law; the simulator
 // feeds it the inventory.
+//
+// With a fair value, the engine's quotes (built around the quote venue's mid) are shifted by the
+// fair-value offset in whole ticks and clamped post-only; pulls and the kill switch are unchanged.
 template <class EngineT>
 class EngineQuoter {
  public:
   explicit EngineQuoter(EngineT& engine) : engine_(engine) {}
+  EngineQuoter(EngineT& engine, const FairValueParams& f, std::uint16_t quote_instrument,
+               std::int64_t tick_e8)
+      : engine_(engine),
+        fv_(f, quote_instrument),
+        use_fv_(true),
+        quote_(quote_instrument),
+        tick_e8_(tick_e8) {}
 
   void on_event(const feed::MarketEvent& e, double inventory, Quote& out) {
     engine_.set_inventory(inventory);
     engine_.on_event(e);
     out.bid_px_e8 = engine_.signal().bid_px_e8;
     out.ask_px_e8 = engine_.signal().ask_px_e8;
+    if (!use_fv_) {
+      return;
+    }
+    fv_.on_event(e);
+    shaper_.on_book(e, quote_);
+    if (!shaper_.have_book) {
+      return;
+    }
+    const std::int64_t shift = std::llround(fv_.offset() * 1e8 / static_cast<double>(tick_e8_)) * tick_e8_;
+    if (out.bid_px_e8 > 0) {
+      out.bid_px_e8 = std::max<std::int64_t>(0, std::min(out.bid_px_e8 + shift, shaper_.ask_px - tick_e8_));
+    }
+    if (out.ask_px_e8 > 0) {
+      out.ask_px_e8 = std::max(out.ask_px_e8 + shift, shaper_.bid_px + tick_e8_);
+    }
   }
 
  private:
   EngineT& engine_;
+  FairValue fv_{};
+  QuoteShaper shaper_{};
+  bool use_fv_ = false;
+  std::uint16_t quote_ = 1;
+  std::int64_t tick_e8_ = 1;
 };
 
 }  // namespace flowtell::sim

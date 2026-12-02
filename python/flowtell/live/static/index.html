@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flowtell Live</title>
+<style>
+:root {
+  --bg: #0d1117; --panel: #151b23; --panel-2: #1b222c; --line: #262f3b; --text: #e6edf3; --muted: #8b96a5;
+  --accent: #4f9dff; --good: #3fb950; --bad: #f85149; --warn: #d29922;
+  --perp: #a371f7; --spot: #4f9dff; --bid: #3fb950; --ask: #f85149;
+  --c0: #3fb950; --c1: #f85149; --c2: #4f9dff; --c3: #d29922;
+  --grid: rgba(139,150,165,.13);
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #f5f7fa; --panel: #ffffff; --panel-2: #f0f3f7; --line: #dde3ea; --text: #1a2230; --muted: #5d6b7d;
+    --accent: #1f6feb; --good: #1a7f37; --bad: #cf222e; --warn: #9a6700;
+    --perp: #8250df; --spot: #1f6feb; --bid: #1a7f37; --ask: #cf222e;
+    --c0: #1a7f37; --c1: #cf222e; --c2: #1f6feb; --c3: #9a6700; --grid: rgba(93,107,125,.14);
+    color-scheme: light;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text);
+  font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
+header { display: flex; align-items: center; gap: 14px; padding: 12px 20px; border-bottom: 1px solid var(--line);
+  background: var(--panel); position: sticky; top: 0; z-index: 5; flex-wrap: wrap; }
+.brand { font-weight: 700; font-size: 17px; letter-spacing: .2px; }
+.brand span { color: var(--accent); }
+.label { color: var(--muted); font-size: 13px; flex: 1; min-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 12px;
+  font-weight: 600; background: var(--panel-2); border: 1px solid var(--line); white-space: nowrap; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.pill.running .dot { background: var(--good); box-shadow: 0 0 0 3px rgba(63,185,80,.2); }
+.pill.connecting .dot, .pill.calibrating .dot { background: var(--warn); }
+.pill.offline .dot { background: var(--bad); }
+main { padding: 16px 20px 28px; max-width: 1600px; margin: 0 auto; }
+.controls { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: end; background: var(--panel);
+  border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin-bottom: 14px; }
+.field { display: flex; flex-direction: column; gap: 4px; }
+.field > span { font-size: 11px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); }
+select, input { background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: 6px;
+  padding: 6px 8px; font: inherit; min-width: 0; }
+input[type=text] { width: 120px; text-transform: uppercase; }
+input[type=number] { width: 86px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.seg button { border: 0; background: var(--panel-2); color: var(--muted); padding: 6px 12px; font: inherit; cursor: pointer; }
+.seg button.on { background: var(--accent); color: #fff; }
+.btn { border: 0; border-radius: 6px; padding: 7px 18px; font: inherit; font-weight: 600; cursor: pointer; }
+.btn.start { background: var(--good); color: #fff; }
+.btn.stop { background: var(--bad); color: #fff; }
+.btn:disabled { opacity: .5; cursor: default; }
+.hidden { display: none !important; }
+.banner { border: 1px solid var(--line); background: var(--panel); border-radius: 10px; padding: 10px 14px; margin-bottom: 14px; }
+.banner.error { border-color: var(--bad); color: var(--bad); }
+.bar { height: 6px; background: var(--panel-2); border-radius: 3px; overflow: hidden; margin-top: 8px; }
+.bar > div { height: 100%; background: var(--warn); width: 0; transition: width .3s; }
+.grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 14px; }
+.stack { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; min-width: 0; }
+.card h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .7px; color: var(--muted); margin: 0 0 8px;
+  display: flex; justify-content: space-between; align-items: center; gap: 8px; font-weight: 600; }
+.legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--muted); text-transform: none; letter-spacing: 0; font-weight: 400; }
+.legend i { display: inline-block; width: 10px; height: 3px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
+canvas { width: 100%; display: block; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.kpi { background: var(--panel-2); border-radius: 8px; padding: 8px 10px; }
+.kpi .k { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+.kpi .v { font-size: 19px; font-weight: 650; margin-top: 2px; }
+.pos { color: var(--good); } .neg { color: var(--bad); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font-size: 12px; padding: 3px 9px; border-radius: 999px; background: var(--panel-2); color: var(--muted); border: 1px solid var(--line); }
+.chip.on { color: #fff; border-color: transparent; }
+.chip.on.bad { background: var(--bad); } .chip.on.warn { background: var(--warn); } .chip.on.info { background: var(--accent); }
+table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+td, th { padding: 3px 4px; text-align: right; }
+th { color: var(--muted); font-weight: 500; }
+td:first-child, th:first-child { text-align: left; }
+.heat td { text-align: center; border-radius: 4px; padding: 6px 2px; }
+.tape { max-height: 260px; overflow: hidden; }
+.tape td { border-bottom: 1px solid var(--line); }
+.book { display: grid; grid-template-columns: auto 1fr 1fr; gap: 2px 10px; font-size: 13px; }
+.book .h { color: var(--muted); font-size: 11px; text-transform: uppercase; }
+.note { color: var(--muted); font-size: 12px; margin-top: 14px; }
+.empty { color: var(--muted); text-align: center; padding: 60px 0; }
+.tw { display: inline-flex; gap: 2px; }
+.tw button { background: none; border: 1px solid transparent; color: var(--muted); border-radius: 5px; padding: 1px 6px; font-size: 11px; cursor: pointer; }
+.tw button.on { border-color: var(--line); color: var(--text); background: var(--panel-2); }
+@media (max-width: 1100px) { .grid { grid-template-columns: 1fr; } }
+@media (max-width: 700px) {
+  header, main { padding-left: 16px; padding-right: 16px; }
+  .row2 { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">Flowtell <span>Live</span></div>
+  <div class="label" id="label">Not running</div>
+  <div class="pill" id="pill"><span class="dot"></span><span id="pillText">idle</span></div>
+  <div class="pill mono" title="events processed per second"><span id="rate">0</span>&nbsp;ev/s</div>
+</header>
+<main>
+  <section class="controls">
+    <div class="field"><span>Source</span>
+      <div class="seg" id="srcSeg"><button data-v="demo" class="on">Demo replay</button><button data-v="binance">Binance live</button></div>
+    </div>
+    <div class="field demo"><span>Scenario</span><select id="scenario"></select></div>
+    <div class="field demo"><span>Speed</span>
+      <select id="speed"><option value="1">1×</option><option value="2">2×</option><option value="5" selected>5×</option><option value="10">10×</option><option value="25">25×</option></select></div>
+    <div class="field live hidden"><span>Symbol</span><input type="text" id="symbol" value="BTCUSDT" spellcheck="false"></div>
+    <div class="field"><span>Quote on</span>
+      <div class="seg" id="quoteSeg"><button data-v="spot" class="on">Spot</button><button data-v="perp">Perp</button></div>
+    </div>
+    <div class="field"><span>Inventory control</span>
+      <div class="seg" id="riskSeg"><button data-v="standard" class="on" title="symmetric impacts">Standard</button><button data-v="strong" title="quotes lean a full sigma at the inventory limit: less inventory risk, lower P&amp;L in the tests">Strong</button></div>
+    </div>
+    <div class="field"><span>Calibrate (s)</span><input type="number" id="calib" value="120" min="20" max="1800" step="10"></div>
+    <div class="field"><span>Order ($)</span><input type="number" id="notional" value="500" min="1" step="50"></div>
+    <button class="btn start" id="startBtn">Start</button>
+    <button class="btn stop hidden" id="stopBtn">Stop</button>
+  </section>
+
+  <div class="banner error hidden" id="errorBox"></div>
+  <div class="banner hidden" id="calibBox">
+    <div><b>Calibrating</b>: collecting <span id="calibS">120</span> s of market data. Intensities and toxicity are live already; quotes and paper trading start once the control parameters are estimated from this window (the same rules as the backtest).</div>
+    <div class="bar"><div id="calibBar"></div></div>
+    <div class="note" id="calibMsg" style="margin-top:6px"></div>
+  </div>
+
+  <div class="empty" id="empty">Choose a source and press <b>Start</b>. The demo replays a synthetic market with stale spot quotes and needs no network; Binance live streams the real perpetual and spot markets.</div>
+
+  <div class="grid hidden" id="dash">
+    <div class="stack">
+      <div class="card">
+        <h2><span>Price and quotes</span>
+          <span class="legend">
+            <span><i style="background:var(--perp)"></i>perp mid</span><span><i style="background:var(--spot)"></i>spot mid</span>
+            <span><i style="background:var(--bid)"></i>our bid</span><span><i style="background:var(--ask)"></i>our ask</span>
+            <span class="tw" id="tw"><button data-w="60">1m</button><button data-w="300" class="on">5m</button><button data-w="900">15m</button></span>
+          </span></h2>
+        <canvas id="cPrice" height="300"></canvas>
+      </div>
+      <div class="row2">
+        <div class="card">
+          <h2><span>Toxicity τ (next 50 ms)</span><span class="legend"><span><i style="background:var(--c0)"></i>τ buy</span><span><i style="background:var(--c1)"></i>τ sell</span></span></h2>
+          <canvas id="cTau" height="190"></canvas>
+        </div>
+        <div class="card">
+          <h2><span>Order-flow intensity λ (/s)</span><span class="legend" id="lamLegend"></span></h2>
+          <canvas id="cLam" height="190"></canvas>
+        </div>
+      </div>
+      <div class="row2">
+        <div class="card">
+          <h2><span>Paper P&amp;L and inventory</span><span class="legend"><span><i style="background:var(--accent)"></i>P&amp;L</span><span><i style="background:var(--warn)"></i>inventory</span></span></h2>
+          <canvas id="cPnl" height="170"></canvas>
+        </div>
+        <div class="card">
+          <h2><span>Criticality ρ</span><span class="legend"><span><i style="background:var(--perp)"></i>ρ</span><span><i style="background:var(--bad)"></i>kill-switch level</span></span></h2>
+          <canvas id="cCrit" height="170"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="stack">
+      <div class="card">
+        <h2><span>Paper trading</span><span class="mono" id="qVenue"></span></h2>
+        <div class="kpis">
+          <div class="kpi"><div class="k">P&amp;L</div><div class="v mono" id="kPnl">–</div></div>
+          <div class="kpi"><div class="k">Inventory</div><div class="v mono" id="kInv">–</div></div>
+          <div class="kpi"><div class="k">Fills</div><div class="v mono" id="kFills">–</div></div>
+          <div class="kpi"><div class="k">Spread quoted</div><div class="v mono" id="kSpread">–</div></div>
+        </div>
+      </div>
+      <div class="card">
+        <h2><span>Engine state</span></h2>
+        <div class="chips" id="chips"></div>
+      </div>
+      <div class="card">
+        <h2><span>Top of book</span></h2>
+        <div class="book mono" id="book"></div>
+      </div>
+      <div class="card">
+        <h2><span>Branching matrix G</span><span class="legend">row ← column</span></h2>
+        <table class="heat mono" id="heat"></table>
+        <div class="note" style="margin-top:8px">Expected events on each row channel triggered by one event on each column channel. Cross-venue entries (spot ← perp) carry the lead–lag.</div>
+      </div>
+      <div class="card">
+        <h2><span>Trades</span></h2>
+        <div class="tape"><table class="mono" id="tape"></table></div>
+      </div>
+      <div class="card hidden" id="calibCard">
+        <h2><span>Calibration</span></h2>
+        <table class="mono" id="calibTable"></table>
+      </div>
+      <div class="card">
+        <h2><span>Counters</span></h2>
+        <table class="mono" id="counters"></table>
+        <div class="note" id="log"></div>
+      </div>
+    </div>
+  </div>
+  <p class="note">Paper fills are simulated: a resting quote fills only when a trade on the quoting venue prints strictly through its price, with no latency or fees. This is a monitor, not an execution system, and nothing here is trading advice. The full execution model and the measured results are in docs/backtest.md.</p>
+</main>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const CH = ["perp buy", "perp sell", "spot buy", "spot sell"];
+const MAX_POINTS = 20000;
+let ws = null, state = "idle", points = [], fills = [], rhoCrit = null, windowS = 300, last = null, tapeRows = [];
+let source = "demo", quote = "spot", risk = "standard";
+
+function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+function fmt(x, d = 2) { return x === null || x === undefined || !isFinite(x) ? "–" : Number(x).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d }); }
+function pxDigits(p) { return p >= 1000 ? 2 : p >= 10 ? 3 : 5; }
+function time(t) { const d = new Date(t); return d.toLocaleTimeString([], { hour12: false }); }
+function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+
+// ---- controls -----------------------------------------------------------------------------------
+function seg(id, cb) {
+  $(id).querySelectorAll("button").forEach((b) => b.onclick = () => {
+    $(id).querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); cb(b.dataset.v);
+  });
+}
+seg("srcSeg", (v) => { source = v; document.querySelectorAll(".demo").forEach((e) => e.classList.toggle("hidden", v !== "demo"));
+  document.querySelectorAll(".live").forEach((e) => e.classList.toggle("hidden", v !== "binance")); });
+seg("quoteSeg", (v) => quote = v);
+seg("riskSeg", (v) => risk = v);
+$("tw").querySelectorAll("button").forEach((b) => b.onclick = () => {
+  $("tw").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); windowS = +b.dataset.w; draw(); });
+$("startBtn").onclick = () => {
+  points = []; fills = []; tapeRows = []; rhoCrit = null;
+  send({ cmd: "start", source, scenario: $("scenario").value, speed: +$("speed").value, symbol: $("symbol").value.trim(),
+         quote, risk, calib_s: +$("calib").value, notional: +$("notional").value });
+};
+$("stopBtn").onclick = () => send({ cmd: "stop" });
+$("lamLegend").innerHTML = CH.map((c, i) => `<span><i style="background:var(--c${i})"></i>${c}</span>`).join("");
+
+function send(m) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); }
+
+// ---- connection ---------------------------------------------------------------------------------
+function connect() {
+  ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
+  ws.onmessage = (e) => onMessage(JSON.parse(e.data));
+  ws.onclose = () => { setState("offline"); setTimeout(connect, 1500); };
+}
+function setState(s, err) {
+  state = s;
+  const calibrating = s === "running" && last && last.phase === "calibrating";
+  const shown = calibrating ? "calibrating" : s;
+  $("pill").className = "pill " + shown; $("pillText").textContent = shown;
+  const busy = s === "running" || s === "connecting";
+  $("startBtn").classList.toggle("hidden", busy); $("stopBtn").classList.toggle("hidden", !busy);
+  if (err !== undefined) { $("errorBox").textContent = err; $("errorBox").classList.toggle("hidden", !err); }
+}
+function onMessage(m) {
+  if (m.type === "hello") {
+    $("scenario").innerHTML = m.scenarios.map((s) => `<option value="${s}">${s.replace("_", " ")}</option>`).join("");
+    if (m.label) $("label").textContent = m.label;
+    setState(m.state, m.error);
+  } else if (m.type === "status") {
+    if (m.label) $("label").textContent = m.label;
+    setState(m.state, m.error);
+  } else if (m.type === "tick") {
+    onTick(m);
+  }
+}
+
+// ---- data ---------------------------------------------------------------------------------------
+function onTick(m) {
+  last = m;
+  $("label").textContent = m.label;
+  $("rate").textContent = fmt(m.rate, 0);
+  $("empty").classList.add("hidden"); $("dash").classList.remove("hidden");
+  setState(m.state);
+  const p = m.point;
+  if (!points.length || p.t > points[points.length - 1].t) points.push(p);
+  if (points.length > MAX_POINTS) points.splice(0, points.length - MAX_POINTS);
+  for (const f of m.fills) fills.push(f);
+  if (fills.length > 2000) fills.splice(0, fills.length - 2000);
+  if (m.calibration) rhoCrit = m.calibration.rho_crit;
+
+  const calib = m.phase === "calibrating";
+  $("calibBox").classList.toggle("hidden", !calib);
+  if (calib) { $("calibBar").style.width = (100 * m.progress).toFixed(1) + "%"; $("calibS").textContent = $("calib").value; $("calibMsg").textContent = m.message || ""; }
+
+  // KPIs
+  const pp = m.paper;
+  $("qVenue").textContent = "quoting " + m.quote_venue;
+  const pnl = pp ? pp.pnl : null;
+  $("kPnl").textContent = pp ? fmt(pnl, 2) : "–"; $("kPnl").className = "v mono " + (pnl > 0 ? "pos" : pnl < 0 ? "neg" : "");
+  $("kInv").textContent = pp ? fmt(pp.inventory, 4) : "–";
+  $("kFills").textContent = pp ? pp.fills.toLocaleString() : "–";
+  $("kSpread").textContent = calib ? "calibrating" : p.bid && p.ask ? fmt(p.ask - p.bid, pxDigits(p.ask)) : p.bid ? "bid only" : p.ask ? "ask only" : "pulled";
+
+  // flags
+  const F = m.flags, chips = [
+    ["Kill switch", F.kill_switch, "bad"], ["Bid pulled", F.bid_pulled, "warn"], ["Ask pulled", F.ask_pulled, "warn"],
+    ["Fast forgetting (regime change)", F.fast_forgetting, "info"], ["Stability projection", F.projection, "info"],
+    ["Warming up", F.warming_up || calib, "warn"], ["Stale venue", F.stale, "bad"], ["No quote book", F.no_quote_book, "bad"]];
+  $("chips").innerHTML = chips.map(([n, on, c]) => `<span class="chip ${on ? "on " + c : ""}">${n}</span>`).join("");
+
+  // book
+  const b = m.book, d = pxDigits(b.spot[1] || b.perp[1] || 1);
+  $("book").innerHTML = `<span class="h"></span><span class="h">bid</span><span class="h">ask</span>` +
+    ["perp", "spot"].map((v) => `<span>${v}</span><span class="pos">${fmt(b[v][0], d)}</span><span class="neg">${fmt(b[v][1], d)}</span>`).join("") +
+    `<span>ours</span><span class="pos">${p.bid ? fmt(p.bid, d) : "–"}</span><span class="neg">${p.ask ? fmt(p.ask, d) : "–"}</span>`;
+
+  // tape
+  for (const t of m.trades) tapeRows.unshift(t);
+  tapeRows.length = Math.min(tapeRows.length, 18);
+  $("tape").innerHTML = `<tr><th>time</th><th>venue</th><th>price</th><th>qty</th></tr>` + tapeRows.map((t) =>
+    `<tr><td>${time(t.t)}</td><td>${t.venue}</td><td class="${t.side === "buy" ? "pos" : "neg"}">${fmt(t.px, pxDigits(t.px))}</td><td>${fmt(t.qty, 4)}</td></tr>`).join("");
+
+  if (m.model) {
+    const G = m.model.G, short = ["P↑", "P↓", "S↑", "S↓"];
+    $("heat").innerHTML = `<tr><th></th>${short.map((s, j) => `<th title="${CH[j]}">${s}</th>`).join("")}</tr>` + G.map((row, i) =>
+      `<tr><th title="${CH[i]}">${short[i]}</th>${row.map((g) => { const a = Math.min(1, Math.max(0, (g || 0) / 0.8));
+        return `<td style="background:rgba(79,157,255,${(0.08 + 0.8 * a).toFixed(2)});color:${a > .55 ? "#fff" : "inherit"}">${fmt(g, 2)}</td>`; }).join("")}</tr>`).join("");
+    const c = m.counters;
+    $("counters").innerHTML = [["events", c.inputs], ["trades", c.trades], ["book updates", c.books], ["CUSUM alarms", c.alarms],
+      ["kill-switch trips", c.kill_switch_trips], ["bid / ask pulls", c.bid_pull_cycles + " / " + c.ask_pull_cycles],
+      ["effective sample", fmt(m.model.n_eff, 0)]].map(([k, v]) => `<tr><td>${k}</td><td>${typeof v === "number" ? v.toLocaleString() : v}</td></tr>`).join("");
+  }
+  if (m.calibration) {
+    const c = m.calibration;
+    $("calibCard").classList.remove("hidden");
+    $("calibTable").innerHTML = [["window", fmt(c.window_s, 0) + " s, " + c.events.toLocaleString() + " events"],
+      ["σ² (price² / s)", fmt(c.sigma2, 6)], ["fill decay k", fmt(c.k, 2)], ["kill-switch ρ", fmt(c.rho_crit, 3)],
+      ["order size", fmt(c.order_size, 6)], ["inventory limit", fmt(c.q_max, 6)],
+      ["inventory control", c.inventory_control + " (γ " + fmt(c.gamma, 3) + ")"]].map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join("");
+  }
+  $("log").innerHTML = (m.log || []).map(esc).join("<br>");
+  scheduleDraw();
+}
+
+// ---- charts -------------------------------------------------------------------------------------
+let drawPending = false;
+function scheduleDraw() { if (!drawPending) { drawPending = true; requestAnimationFrame(() => { drawPending = false; draw(); }); } }
+
+function chart(canvas, series, opt = {}) {
+  // The CSS height comes from the markup's height attribute, read once: assigning canvas.height
+  // below rewrites that attribute in device pixels.
+  if (!canvas.dataset.h) canvas.dataset.h = canvas.getAttribute("height");
+  const dpr = window.devicePixelRatio || 1, W = canvas.clientWidth, H = +canvas.dataset.h;
+  canvas.style.height = H + "px";
+  canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+  const g = canvas.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  const L = 64, R = 10, T = 8, B = 22, pw = W - L - R, ph = H - T - B;
+  if (!points.length || pw <= 0) return;
+  const t1 = points[points.length - 1].t, t0 = t1 - windowS * 1000;
+  let lo = Infinity, hi = -Infinity;
+  for (const s of series) for (const p of points) { if (p.t < t0) continue; const v = s.get(p); if (v !== null && v !== undefined && isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }
+  if (opt.extra) for (const v of opt.extra) if (v !== null && isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  if (opt.zero) { lo = Math.min(lo, 0); hi = Math.max(hi, 0); }
+  if (!isFinite(lo)) { lo = 0; hi = 1; }
+  if (hi - lo < 1e-12) { const c = Math.abs(lo) || 1; lo -= c * 1e-4 + 1e-9; hi += c * 1e-4 + 1e-9; }
+  const pad = (hi - lo) * 0.08; lo -= pad; hi += pad;
+  const X = (t) => L + (t - t0) / (t1 - t0) * pw, Y = (v) => T + (hi - v) / (hi - lo) * ph;
+  // grid
+  g.strokeStyle = css("--grid"); g.fillStyle = css("--muted"); g.lineWidth = 1; g.font = "11px ui-monospace, Menlo, monospace";
+  g.textAlign = "right"; g.textBaseline = "middle";
+  const ticks = 5, dec = opt.digits ?? Math.max(0, Math.min(6, 2 - Math.floor(Math.log10((hi - lo) / ticks))));
+  for (let i = 0; i <= ticks; i++) { const v = lo + (hi - lo) * i / ticks, y = Y(v);
+    g.beginPath(); g.moveTo(L, y); g.lineTo(W - R, y); g.stroke(); g.fillText(v.toFixed(dec), L - 6, y); }
+  g.textAlign = "center"; g.textBaseline = "top";
+  const step = windowS <= 60 ? 10e3 : windowS <= 300 ? 60e3 : 180e3;
+  for (let t = Math.ceil(t0 / step) * step; t <= t1; t += step) { const x = X(t);
+    g.beginPath(); g.moveTo(x, T); g.lineTo(x, T + ph); g.stroke(); g.fillText(time(t), x, T + ph + 5); }
+  if (opt.hline !== undefined && opt.hline !== null) { g.strokeStyle = css("--bad"); g.setLineDash([5, 4]);
+    g.beginPath(); g.moveTo(L, Y(opt.hline)); g.lineTo(W - R, Y(opt.hline)); g.stroke(); g.setLineDash([]); }
+  // series
+  g.save(); g.beginPath(); g.rect(L, T, pw, ph); g.clip();
+  for (const s of series) {
+    g.strokeStyle = css(s.color); g.lineWidth = s.width || 1.6; g.beginPath(); let pen = false, py = 0;
+    for (const p of points) { if (p.t < t0 - 2000) continue; const v = s.get(p);
+      if (v === null || v === undefined || !isFinite(v)) { pen = false; continue; }
+      const x = X(p.t), y = Y(v);
+      if (!pen) { g.moveTo(x, y); pen = true; } else if (s.step) { g.lineTo(x, py); g.lineTo(x, y); } else g.lineTo(x, y);
+      py = y; }
+    g.stroke();
+  }
+  if (opt.fills) for (const f of fills) { if (f.t < t0) continue; const x = X(f.t), y = Y(f.px);
+    g.fillStyle = css(f.side === "buy" ? "--bid" : "--ask"); g.beginPath();
+    if (f.side === "buy") { g.moveTo(x, y - 1); g.lineTo(x - 5, y + 7); g.lineTo(x + 5, y + 7); } else { g.moveTo(x, y + 1); g.lineTo(x - 5, y - 7); g.lineTo(x + 5, y - 7); }
+    g.fill(); }
+  g.restore();
+}
+
+function draw() {
+  if (!points.length) return;
+  chart($("cPrice"), [
+    { get: (p) => p.perp, color: "--perp" }, { get: (p) => p.spot, color: "--spot" },
+    { get: (p) => p.bid, color: "--bid", step: true, width: 1.2 }, { get: (p) => p.ask, color: "--ask", step: true, width: 1.2 }], { fills: true });
+  chart($("cTau"), [{ get: (p) => p.tau_buy, color: "--c0" }, { get: (p) => p.tau_sell, color: "--c1" }], { zero: true });
+  chart($("cLam"), [0, 1, 2, 3].map((i) => ({ get: (p) => p.lam[i], color: "--c" + i, width: 1.3 })), { zero: true, digits: 0 });
+  chart($("cPnl"), [{ get: (p) => p.pnl, color: "--accent" }, { get: (p) => p.inv === null ? null : p.inv * scaleInv(), color: "--warn", step: true }], { zero: true });
+  chart($("cCrit"), [{ get: (p) => p.crit, color: "--perp" }], { hline: rhoCrit, extra: [rhoCrit, 0] });
+}
+// Inventory is drawn on the P&L axis, scaled so the inventory limit spans the P&L range seen.
+function scaleInv() {
+  if (!last || !last.paper || !last.paper.q_max) return 1;
+  let m = 0; for (const p of points) if (p.pnl !== null) m = Math.max(m, Math.abs(p.pnl));
+  return (m || 1) / last.paper.q_max;
+}
+window.addEventListener("resize", scheduleDraw);
+connect();
+</script>
+</body>
+</html>
